@@ -10,6 +10,16 @@ export function fallbackCoverSrc(seed: string): string {
   return `/art/cover-${fallbackCoverIndex(seed)}.svg`
 }
 
+export function channelCoverUrl(
+  coverUrl?: string | null,
+  avatarUrl?: string | null,
+): string | null {
+  const cover = coverUrl?.trim()
+  if (cover) return cover
+  const avatar = avatarUrl?.trim()
+  return avatar || null
+}
+
 export function coverSrc(seed: string, avatarUrl?: string | null): string {
-  return avatarUrl || fallbackCoverSrc(seed)
+  return channelCoverUrl(avatarUrl) || fallbackCoverSrc(seed)
 }

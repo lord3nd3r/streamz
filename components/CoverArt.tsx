@@ -1,20 +1,22 @@
 import Image from 'next/image'
-import { coverSrc } from '@/lib/covers'
+import { channelCoverUrl, coverSrc } from '@/lib/covers'
 
 export default function CoverArt({
   seed,
   avatarUrl,
+  coverUrl,
   alt = '',
   className,
   sizes,
 }: {
   seed: string
   avatarUrl?: string | null
+  coverUrl?: string | null
   alt?: string
   className?: string
   sizes?: string
 }) {
-  const src = coverSrc(seed, avatarUrl)
+  const src = coverSrc(seed, channelCoverUrl(coverUrl, avatarUrl))
   const isRemote = src.startsWith('http')
 
   if (isRemote) {

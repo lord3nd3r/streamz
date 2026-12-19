@@ -174,7 +174,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 ### 3. Database Schema Setup
 
-Apply [`supabase/migrations/20261219_audit_hardening.sql`](supabase/migrations/20261219_audit_hardening.sql) in the Supabase SQL editor.
+Apply [`supabase/migrations/20261219_audit_hardening.sql`](supabase/migrations/20261219_audit_hardening.sql) and [`supabase/migrations/20261219_stream_cover_url.sql`](supabase/migrations/20261219_stream_cover_url.sql) in the Supabase SQL editor.
 
 ### 4. Running the Application
 

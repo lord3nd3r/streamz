@@ -52,7 +52,7 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
               {streams.map((stream, index) => (
                 <Link key={stream.id} href={`/stream/${stream.id}`} className="broadcast-card">
                   <span className="broadcast-art">
-                    <CoverArt seed={stream.name} avatarUrl={stream.profiles?.avatar_url} sizes="420px" />
+                    <CoverArt seed={stream.name} coverUrl={stream.cover_url} avatarUrl={stream.profiles?.avatar_url} sizes="420px" />
                     <span className="broadcast-overlay">
                       <span className="broadcast-tags">
                         {stream.is_live ? (

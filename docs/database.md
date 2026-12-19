@@ -1,6 +1,6 @@
 # Database Schema
 
-Streamz uses **Supabase** (hosted Postgres). Apply [`supabase/migrations/20261219_audit_hardening.sql`](../supabase/migrations/20261219_audit_hardening.sql) before running the app. TypeScript types live in [`types/supabase.ts`](../types/supabase.ts).
+Streamz uses **Supabase** (hosted Postgres). Apply [`supabase/migrations/20261219_audit_hardening.sql`](../supabase/migrations/20261219_audit_hardening.sql) and [`supabase/migrations/20261219_stream_cover_url.sql`](../supabase/migrations/20261219_stream_cover_url.sql) before running the app. TypeScript types live in [`types/supabase.ts`](../types/supabase.ts).
 
 ## Tables
 
@@ -32,6 +32,7 @@ Users can update their own `username`, `avatar_url`, and `last_seen`. A trigger 
 | `is_live` | `boolean` | True while Icecast has a source |
 | `listeners_count` | `integer` | Synced from Icecast |
 | `record_stream` | `boolean` | Whether the sync daemon records the mount |
+| `cover_url` | `text` | Optional per-channel cover. UI falls back to the DJ `avatar_url` when null |
 | `created_at` | `timestamptz` | Creation time |
 
 New stations are inserted with `is_live = false`. The sync daemon sets `is_live` from Icecast.

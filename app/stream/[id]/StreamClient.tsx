@@ -18,6 +18,7 @@ type StreamView = {
   is_live: boolean
   listeners_count: number
   dj_id: string
+  cover_url?: string | null
   profiles: { username: string | null; avatar_url: string | null } | null
 }
 
@@ -70,7 +71,7 @@ export default function StreamClient({ stream, userEmail }: { stream: StreamView
               {showVisualizer ? (
                 <Visualizer />
               ) : (
-                <CoverArt seed={stream.name} avatarUrl={stream.profiles?.avatar_url} sizes="460px" />
+                <CoverArt seed={stream.name} coverUrl={stream.cover_url} avatarUrl={stream.profiles?.avatar_url} sizes="460px" />
               )}
               {stream.is_live && (
                 <span className="live-mark">

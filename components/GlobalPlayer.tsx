@@ -38,7 +38,12 @@ export default function GlobalPlayer() {
     <div className="global-player-container">
       <div className="player-id">
         <div className="player-art">
-          <CoverArt seed={activeStream.name} avatarUrl={activeStream.profiles?.avatar_url} sizes="52px" />
+          <CoverArt
+            seed={activeStream.name}
+            coverUrl={activeStream.cover_url}
+            avatarUrl={activeStream.profiles?.avatar_url}
+            sizes="52px"
+          />
         </div>
         <div className="player-copy">
           {isLive && (

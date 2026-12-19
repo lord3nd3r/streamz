@@ -7,6 +7,7 @@ cp .env.local.example .env.local
 # fill in Supabase keys and Icecast secrets
 npm install
 # apply supabase/migrations/20261219_audit_hardening.sql
+# apply supabase/migrations/20261219_stream_cover_url.sql
 docker compose up -d icecast sync
 npm run dev
 ```

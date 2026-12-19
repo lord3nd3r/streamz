@@ -6,6 +6,7 @@ export type PlayableStream = {
   id: string
   name: string
   mount: string
+  cover_url?: string | null
   profiles?: { username: string | null; avatar_url: string | null } | null
 }
 

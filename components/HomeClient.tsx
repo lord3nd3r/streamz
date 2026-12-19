@@ -135,6 +135,7 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
                       <span className="broadcast-art">
                         <CoverArt
                           seed={stream.name}
+                          coverUrl={stream.cover_url}
                           avatarUrl={stream.profiles?.avatar_url}
                           sizes={featured ? '900px' : '420px'}
                         />

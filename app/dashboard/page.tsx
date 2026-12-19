@@ -4,6 +4,7 @@ import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
 import RecordingsManager from '@/components/RecordingsManager'
 import AvatarUpload from '@/components/AvatarUpload'
+import StreamCoverUpload from '@/components/StreamCoverUpload'
 import ActionForm from '@/components/ActionForm'
 import type { LiveStream } from '@/types/supabase'
 import { stationPassword } from '@/lib/station-secrets'
@@ -126,6 +127,13 @@ export default async function Dashboard() {
                     </ActionForm>
                   </div>
                   </div>
+                  <StreamCoverUpload
+                    userId={user.id}
+                    streamId={stream.id}
+                    streamName={stream.name}
+                    coverUrl={stream.cover_url || null}
+                    avatarUrl={profile?.avatar_url || null}
+                  />
                   <div className="creds">
                     <span>Server</span><code>{icecastHost}:{icecastPort}</code>
                     <span>Mount</span><code>{stream.mount}</code>

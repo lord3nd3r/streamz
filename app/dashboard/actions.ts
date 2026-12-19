@@ -80,6 +80,47 @@ export async function deleteStream(formData: FormData): Promise<ActionResult> {
   return {}
 }
 
+function isOwnedCoverUrl(url: string, userId: string): boolean {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false
+    return parsed.pathname.includes(`/storage/v1/object/public/covers/${userId}/`)
+  } catch {
+    return false
+  }
+}
+
+export async function updateStreamCover(formData: FormData): Promise<ActionResult> {
+  const auth = await requireDj()
+  if ('error' in auth) return { error: auth.error }
+
+  const streamId = String(formData.get('stream_id') || '')
+  const coverUrl = String(formData.get('cover_url') || '').trim()
+  if (!coverUrl) return { error: 'Cover URL is required' }
+  if (!isOwnedCoverUrl(coverUrl, auth.user.id)) return { error: 'Cover must be uploaded to your covers folder' }
+
+  const { data: existing } = await auth.supabase
+    .from('live_streams')
+    .select('id')
+    .eq('id', streamId)
+    .eq('dj_id', auth.user.id)
+    .maybeSingle()
+
+  if (!existing) return { error: 'Stream not found' }
+
+  const { error } = await auth.supabase
+    .from('live_streams')
+    .update({ cover_url: coverUrl })
+    .eq('id', streamId)
+    .eq('dj_id', auth.user.id)
+
+  if (error) return { error: 'Could not update channel cover' }
+  revalidatePath('/')
+  revalidatePath('/dashboard')
+  revalidatePath(`/stream/${streamId}`)
+  return {}
+}
+
 export async function updateGenre(formData: FormData): Promise<ActionResult> {
   const auth = await requireDj()
   if ('error' in auth) return { error: auth.error }

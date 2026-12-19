@@ -63,6 +63,7 @@ export type Database = {
           created_at: string
           genre: string
           record_stream: boolean
+          cover_url: string | null
         }
         Insert: {
           id?: string
@@ -74,6 +75,7 @@ export type Database = {
           created_at?: string
           genre?: string
           record_stream?: boolean
+          cover_url?: string | null
         }
         Update: {
           id?: string
@@ -85,6 +87,7 @@ export type Database = {
           created_at?: string
           genre?: string
           record_stream?: boolean
+          cover_url?: string | null
         }
         Relationships: [
           {

@@ -2,7 +2,7 @@
 
 import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
-import Image from 'next/image'
+import CoverArt from '@/components/CoverArt'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useAudio } from '@/context/AudioContext'
@@ -18,6 +18,7 @@ type StreamView = {
   is_live: boolean
   listeners_count: number
   dj_id: string
+  cover_url?: string | null
   profiles: { username: string | null; avatar_url: string | null } | null
 }
 
@@ -58,29 +59,36 @@ export default function StreamClient({ stream, userEmail }: { stream: StreamView
   }
 
   const playing = activeStream?.id === stream.id && isPlaying
-  const art = stream.profiles?.avatar_url || `/art/${(Math.abs(stream.name.charCodeAt(0) % 4) + 1)}.png`
 
   return (
     <>
-      <Sidebar active="home" />
+      <Sidebar active="home" liveCount={stream.is_live ? 1 : 0} />
       <div className="main-content">
         <Topbar userEmail={userEmail} />
         <div className="page">
           <div className="stage">
-            <div className={playing ? "stage-art art-playing" : "stage-art"}>
+            <div className="stage-art">
               {showVisualizer ? (
                 <Visualizer />
               ) : (
-                <Image src={art} alt="" fill style={{ objectFit: 'cover' }} />
+                <CoverArt seed={stream.name} coverUrl={stream.cover_url} avatarUrl={stream.profiles?.avatar_url} sizes="460px" />
               )}
-              {stream.is_live && <span className="live-mark">Live</span>}
+              {stream.is_live && (
+                <span className="live-mark">
+                  <span className="tally-dot is-live" />
+                  LIVE
+                </span>
+              )}
             </div>
 
             <div className="stage-copy">
               <div className="kicker" style={{ marginTop: 0 }}>{stream.genre || 'Station'}</div>
               <h1>{stream.name}</h1>
-              <p className="lead">DJ {stream.profiles?.username || 'Guest'}</p>
-              <p className="station-meta" style={{ marginTop: 14 }}>{stream.listeners_count || 0} listening</p>
+              <p className="stage-dj">DJ {stream.profiles?.username || 'Guest'}</p>
+              <p className="broadcast-meta" style={{ marginTop: 16 }}>
+                <span>{stream.listeners_count || 0} listening</span>
+                <span>192 KBPS</span>
+              </p>
               <div className="stage-actions">
                 <button
                   type="button"

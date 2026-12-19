@@ -4,7 +4,13 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { useEffect, useSyncExternalStore } from 'react'
 
-const THEMES = ['dark', 'neon', 'cyber'] as const
+const THEMES = ['dark', 'light', 'mono'] as const
+type ThemeName = typeof THEMES[number]
+
+function normalizeTheme(value: string | null): ThemeName {
+  if (value === 'light' || value === 'mono' || value === 'dark') return value
+  return 'dark'
+}
 
 function subscribe(onStoreChange: () => void) {
   window.addEventListener('storage', onStoreChange)
@@ -16,7 +22,7 @@ function subscribe(onStoreChange: () => void) {
 }
 
 function getTheme() {
-  return localStorage.getItem('streamz-theme') || 'dark'
+  return normalizeTheme(localStorage.getItem('streamz-theme'))
 }
 
 function getServerTheme() {
@@ -26,14 +32,14 @@ function getServerTheme() {
 export default function Topbar({ userEmail }: { userEmail?: string }) {
   const router = useRouter()
   const supabase = createClient()
-  const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme)
+  const theme = normalizeTheme(useSyncExternalStore(subscribe, getTheme, getServerTheme))
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
   const toggleTheme = () => {
-    const nextTheme = THEMES[(THEMES.indexOf(theme as typeof THEMES[number]) + 1) % THEMES.length]
+    const nextTheme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]
     localStorage.setItem('streamz-theme', nextTheme)
     document.documentElement.setAttribute('data-theme', nextTheme)
     window.dispatchEvent(new Event('streamz-theme'))
@@ -45,13 +51,10 @@ export default function Topbar({ userEmail }: { userEmail?: string }) {
     router.refresh()
   }
 
-  const themeLabel = theme.charAt(0).toUpperCase() + theme.slice(1)
-
   return (
     <div className="header-actions">
       <button onClick={toggleTheme} className="header-btn header-btn-line" type="button">
-        <span className="theme-dot" />
-        {themeLabel}
+        {theme}
       </button>
       {!userEmail ? (
         <>

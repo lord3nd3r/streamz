@@ -1,21 +1,24 @@
 import Link from 'next/link'
+import LiveTally from '@/components/LiveTally'
 
 interface SidebarProps {
   active?: 'home' | 'dashboard' | 'profile' | 'mixes' | 'admin'
+  liveCount?: number
 }
 
 const links = [
-  { href: '/', id: 'home', label: 'Home' },
+  { href: '/', id: 'home', label: 'On Air' },
   { href: '/mixes', id: 'mixes', label: 'Mixes' },
   { href: '/dashboard', id: 'dashboard', label: 'Dashboard' },
   { href: '/profile', id: 'profile', label: 'Profile' },
   { href: '/admin', id: 'admin', label: 'Admin' },
 ] as const
 
-export default function Sidebar({ active = 'home' }: SidebarProps) {
+export default function Sidebar({ active = 'home', liveCount = 0 }: SidebarProps) {
   return (
     <header className="site-header">
       <Link href="/" className="wordmark">Streamz</Link>
+      <LiveTally initialCount={liveCount} />
       <nav className="site-nav">
         {links.map((link) => (
           <Link

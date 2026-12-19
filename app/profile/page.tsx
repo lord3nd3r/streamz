@@ -46,10 +46,15 @@ export default async function ProfilePage() {
       <div className="main-content">
         <Topbar userEmail={user.email} />
 
-        <div style={{ padding: '28px 32px', maxWidth: '640px' }}>
-          <h1 style={{ fontSize: '1.7rem', fontWeight: 560, marginBottom: '28px', letterSpacing: '-0.03em' }}>Profile</h1>
+        <div className="page" style={{ maxWidth: 720 }}>
+          <header className="masthead">
+            <div>
+              <h1>Profile</h1>
+              <p className="lead">Public DJ name and account email.</p>
+            </div>
+          </header>
 
-          <div className="dash-section">
+          <div className="dash-section" style={{ marginTop: 24 }}>
             <ActionForm action={updateProfile} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div>
                 <label className="form-label">Email Address</label>
@@ -79,7 +84,7 @@ export default async function ProfilePage() {
               {profile?.role && (
                 <div>
                   <label className="form-label">Account Role</label>
-                  <div style={{ color: 'var(--accent)', fontWeight: 800, textTransform: 'uppercase', fontSize: '0.9rem' }}>
+                  <div className="mono" style={{ color: 'var(--foreground)', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.9rem' }}>
                     {profile.role}
                   </div>
                 </div>

@@ -14,15 +14,20 @@
     </limits>
 
     <authentication>
-        <source-password>changeme</source-password>
-        <relay-password>changeme</relay-password>
-        <admin-user>admin</admin-user>
-        <admin-password>changeme</admin-password>
+        <source-password>__ICECAST_SOURCE_PASSWORD__</source-password>
+        <relay-password>__ICECAST_RELAY_PASSWORD__</relay-password>
+        <admin-user>__ICECAST_ADMIN_USER__</admin-user>
+        <admin-password>__ICECAST_ADMIN_PASSWORD__</admin-password>
     </authentication>
 
     <listen-socket>
         <port>8000</port>
     </listen-socket>
+
+    <http-headers>
+        <header name="Access-Control-Allow-Origin" value="*" />
+        <header name="Access-Control-Allow-Headers" value="Origin, Accept, Content-Type" />
+    </http-headers>
 
     <fileserve>1</fileserve>
 
@@ -42,16 +47,13 @@
 
     <security>
         <chroot>0</chroot>
-        <changeowner>
-            <user>icecast2</user>
-            <group>icecast</group>
-        </changeowner>
     </security>
 
     <mount type="default">
         <public>0</public>
+        <dump-file>/tmp/dumpfiles/%Y-%m-%d_%H-%M-%S.mp3</dump-file>
         <authentication type="url">
-            <option name="stream_auth" value="http://nextjs:3000/api/icecast/auth"/>
+            <option name="stream_auth" value="__ICECAST_AUTH_URL__"/>
             <option name="auth_header" value="icecast-auth-user: 1"/>
         </authentication>
     </mount>

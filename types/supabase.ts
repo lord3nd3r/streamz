@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-export interface Database {
+export type Database = {
   public: {
     Tables: {
       profiles: {
@@ -17,6 +17,9 @@ export interface Database {
           avatar_url: string | null
           role: 'dj' | 'listener' | null
           updated_at: string | null
+          is_admin: boolean
+          is_banned: boolean
+          last_seen: string | null
         }
         Insert: {
           id: string
@@ -25,6 +28,9 @@ export interface Database {
           avatar_url?: string | null
           role?: 'dj' | 'listener' | null
           updated_at?: string | null
+          is_admin?: boolean
+          is_banned?: boolean
+          last_seen?: string | null
         }
         Update: {
           id?: string
@@ -33,6 +39,9 @@ export interface Database {
           avatar_url?: string | null
           role?: 'dj' | 'listener' | null
           updated_at?: string | null
+          is_admin?: boolean
+          is_banned?: boolean
+          last_seen?: string | null
         }
         Relationships: [
           {
@@ -52,6 +61,9 @@ export interface Database {
           is_live: boolean
           listeners_count: number
           created_at: string
+          genre: string
+          record_stream: boolean
+          cover_url: string | null
         }
         Insert: {
           id?: string
@@ -61,6 +73,9 @@ export interface Database {
           is_live?: boolean
           listeners_count?: number
           created_at?: string
+          genre?: string
+          record_stream?: boolean
+          cover_url?: string | null
         }
         Update: {
           id?: string
@@ -70,6 +85,9 @@ export interface Database {
           is_live?: boolean
           listeners_count?: number
           created_at?: string
+          genre?: string
+          record_stream?: boolean
+          cover_url?: string | null
         }
         Relationships: [
           {
@@ -80,6 +98,159 @@ export interface Database {
           }
         ]
       }
+      chat_messages: {
+        Row: {
+          id: string
+          stream_id: string
+          user_id: string | null
+          username: string
+          message: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          stream_id: string
+          user_id?: string | null
+          username: string
+          message: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          stream_id?: string
+          user_id?: string | null
+          username?: string
+          message?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      chat_bans: {
+        Row: {
+          id: string
+          stream_id: string
+          banned_user_id: string | null
+          banned_username: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          stream_id: string
+          banned_user_id?: string | null
+          banned_username?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          stream_id?: string
+          banned_user_id?: string | null
+          banned_username?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      chat_mods: {
+        Row: {
+          id: string
+          stream_id: string
+          mod_user_id: string | null
+          mod_username: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          stream_id: string
+          mod_user_id?: string | null
+          mod_username?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          stream_id?: string
+          mod_user_id?: string | null
+          mod_username?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      published_mixes: {
+        Row: {
+          id: string
+          dj_id: string
+          title: string
+          filename: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          dj_id: string
+          title: string
+          filename: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          dj_id?: string
+          title?: string
+          filename?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'published_mixes_dj_id_fkey'
+            columns: ['dj_id']
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          }
+        ]
+      }
+      recordings: {
+        Row: {
+          id: string
+          dj_id: string
+          stream_id: string | null
+          mount: string
+          filename: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          dj_id: string
+          stream_id?: string | null
+          mount: string
+          filename: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          dj_id?: string
+          stream_id?: string | null
+          mount?: string
+          filename?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      is_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
     }
   }
 }
+
+export type Profile = Database['public']['Tables']['profiles']['Row']
+export type LiveStream = Database['public']['Tables']['live_streams']['Row']
+export type ChatMessage = Database['public']['Tables']['chat_messages']['Row']
+export type PublishedMix = Database['public']['Tables']['published_mixes']['Row']

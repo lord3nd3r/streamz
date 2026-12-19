@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   })
@@ -34,7 +34,10 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (user) {
+  const pathname = request.nextUrl.pathname
+  const isIcecastAuth = pathname.startsWith('/api/icecast/auth')
+
+  if (user && !isIcecastAuth) {
     const { data: profile } = await supabase
       .from('profiles')
       .select('is_banned')
@@ -43,6 +46,9 @@ export async function middleware(request: NextRequest) {
 
     if (profile?.is_banned) {
       await supabase.auth.signOut()
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json({ error: 'You are banned' }, { status: 403 })
+      }
       const url = request.nextUrl.clone()
       url.pathname = '/login'
       url.searchParams.set('banned', '1')
@@ -54,17 +60,15 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Protect authenticated routes
-  const isProtectedRoute = request.nextUrl.pathname.startsWith('/dashboard') ||
-                           request.nextUrl.pathname.startsWith('/admin') ||
-                           request.nextUrl.pathname.startsWith('/profile')
+  const isProtectedRoute = pathname.startsWith('/dashboard') ||
+                           pathname.startsWith('/admin') ||
+                           pathname.startsWith('/profile')
 
   if (isProtectedRoute && !user) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // Redirect logged-in users away from login page
-  if (request.nextUrl.pathname === '/login' && user) {
+  if (pathname === '/login' && user) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
@@ -73,9 +77,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/dashboard/:path*',
-    '/admin/:path*',
-    '/profile/:path*',
-    '/login',
+    '/((?!_next/static|_next/image|favicon.ico|art/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 }

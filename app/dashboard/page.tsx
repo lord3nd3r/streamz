@@ -1,14 +1,22 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import { revalidatePath } from 'next/cache'
 import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
 import RecordingsManager from '@/components/RecordingsManager'
 import AvatarUpload from '@/components/AvatarUpload'
-import type { Database } from '@/types/supabase'
-import { disconnectMount, ensureStationPassword, issueStationPassword, removeStationPassword } from '@/lib/station-secrets'
-
-type LiveStream = Database['public']['Tables']['live_streams']['Row']
+import StreamCoverUpload from '@/components/StreamCoverUpload'
+import ActionForm from '@/components/ActionForm'
+import type { LiveStream } from '@/types/supabase'
+import { stationPassword } from '@/lib/station-secrets'
+import { STREAM_GENRES } from '@/lib/slug'
+import {
+  createStream,
+  deleteStream,
+  ensureStreamPassword,
+  toggleRecording,
+  toggleStream,
+  updateGenre,
+} from './actions'
 
 export default async function Dashboard() {
   const supabase = await createClient()
@@ -17,112 +25,15 @@ export default async function Dashboard() {
   if (!user) redirect('/login')
 
   const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+  if (profile?.is_banned) redirect('/login?banned=1')
+
   const { data: streams } = await supabase.from('live_streams').select('*').eq('dj_id', user.id)
 
-  async function toggleStream(formData: FormData) {
-    'use server'
-    try {
-      const supabase = await createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const streamId = formData.get('stream_id') as string
-      const isLive = formData.get('is_live') === 'true'
-      const { error } = await supabase.from('live_streams').update({ is_live: !isLive }).eq('id', streamId).eq('dj_id', user.id)
-      if (error) throw error
-      revalidatePath('/')
-      revalidatePath('/dashboard')
-    } catch (err) {
-      console.error('Error toggling stream:', err)
-    }
-  }
-
-  async function deleteStream(formData: FormData) {
-    'use server'
-    try {
-      const supabase = await createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const streamId = formData.get('stream_id') as string
-      const { data: existing } = await supabase.from('live_streams').select('mount').eq('id', streamId).eq('dj_id', user.id).maybeSingle()
-      const { error } = await supabase.from('live_streams').delete().eq('id', streamId).eq('dj_id', user.id)
-      if (error) throw error
-      if (existing?.mount) {
-        removeStationPassword(existing.mount)
-        await disconnectMount(existing.mount)
-      }
-      revalidatePath('/')
-      revalidatePath('/dashboard')
-    } catch (err) {
-      console.error('Error deleting stream:', err)
-    }
-  }
-
-  async function updateGenre(formData: FormData) {
-    'use server'
-    try {
-      const supabase = await createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const streamId = formData.get('stream_id') as string
-      const genre = formData.get('genre') as string
-      const { error } = await supabase.from('live_streams').update({ genre }).eq('id', streamId).eq('dj_id', user.id)
-      if (error) throw error
-      revalidatePath('/')
-      revalidatePath('/dashboard')
-    } catch (err) {
-      console.error('Error updating genre:', err)
-    }
-  }
-
-  async function toggleRecording(formData: FormData) {
-    'use server'
-    try {
-      const supabase = await createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const streamId = formData.get('stream_id') as string
-      const recordStream = formData.get('record_stream') === 'true'
-      const { error } = await supabase.from('live_streams').update({ record_stream: !recordStream }).eq('id', streamId).eq('dj_id', user.id)
-      if (error) throw error
-      revalidatePath('/dashboard')
-    } catch (err) {
-      console.error('Error toggling recording:', err)
-    }
-  }
-
-  async function createStream(formData: FormData) {
-    'use server'
-    try {
-      const supabase = await createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const name = formData.get('name') as string
-      const genre = formData.get('genre') as string || 'Other'
-      if (!name) return
-      const { data: p } = await supabase.from('profiles').select('username, is_banned').eq('id', user.id).single()
-      if (p?.is_banned) return
-      const username = p?.username || 'dj'
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-      const mount = `/live/${username}-${slug}-${Date.now().toString().slice(-6)}`
-      issueStationPassword(mount)
-      const { error } = await supabase.from('live_streams').insert({ dj_id: user.id, name, mount, genre, is_live: true })
-      if (error) {
-        removeStationPassword(mount)
-        throw error
-      }
-      revalidatePath('/')
-      revalidatePath('/dashboard')
-    } catch (err) {
-      console.error('Error creating stream:', err)
-    }
-  }
-  
-  const GENRES = ['Progressive', 'Deep House', 'Techno', 'Trance', 'Breakbeats', 'Drum & Bass', 'Dubstep', 'Hardstyle', 'Psytrance', 'Other']
   const icecastHost = process.env.ICECAST_HOST || 'localhost'
   const icecastPort = process.env.ICECAST_PORT || '8000'
-  const stationPasswords: Record<string, string> = {}
+  const stationPasswords: Record<string, string | null> = {}
   for (const stream of streams || []) {
-    stationPasswords[stream.mount] = ensureStationPassword(stream.mount)
+    stationPasswords[stream.mount] = stationPassword(stream.mount)
   }
 
   return (
@@ -131,32 +42,33 @@ export default async function Dashboard() {
       <div className="main-content">
         <Topbar userEmail={user.email} />
 
-        <div style={{ padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: '28px' }}>
+        <div className="page" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-            Welcome back, {profile?.username || 'DJ'}
-          </h1>
+          <header className="masthead">
+            <div>
+              <h1>Studio</h1>
+              <p className="lead">Welcome back, {profile?.username || 'DJ'}. Manage mounts, covers, and recordings.</p>
+            </div>
+          </header>
 
           <div className="dash-section">
             <div className="dash-section-title">DJ Profile</div>
             <AvatarUpload userId={user.id} initialUrl={profile?.avatar_url || null} />
           </div>
 
-          {/* Create Stream */}
           <div className="dash-section">
             <div className="dash-section-title">Start New Stream</div>
-            <form action={createStream} style={{ display: 'flex', gap: '12px', maxWidth: '600px' }}>
+            <ActionForm action={createStream} style={{ display: 'flex', gap: '12px', maxWidth: '600px' }}>
               <input name="name" type="text" required placeholder="My Live Set" className="form-input" style={{ flex: 1 }} />
               <select name="genre" className="form-input" style={{ width: '150px' }}>
-                {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
+                {STREAM_GENRES.map(g => <option key={g} value={g}>{g}</option>)}
               </select>
               <button type="submit" className="btn-go-live btn-go-live-off" style={{ whiteSpace: 'nowrap' }}>
-                Go live
+                Create station
               </button>
-            </form>
+            </ActionForm>
           </div>
 
-          {/* Streams */}
           <div className="dash-section">
             <div className="dash-section-title">Your Streams</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -170,80 +82,86 @@ export default async function Dashboard() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <form action={updateGenre} style={{ display: 'flex', gap: '8px' }}>
+                    <ActionForm action={updateGenre} style={{ display: 'flex', gap: '8px' }}>
                       <input type="hidden" name="stream_id" value={stream.id} />
-                      <select 
-                        name="genre" 
-                        defaultValue={(stream as any).genre || 'Other'} 
-                        className="form-input" 
+                      <select
+                        name="genre"
+                        defaultValue={stream.genre || 'Other'}
+                        className="form-input"
                         style={{ padding: '6px 12px', height: 'auto', fontSize: '0.8rem' }}
                       >
-                        {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
+                        {STREAM_GENRES.map(g => <option key={g} value={g}>{g}</option>)}
                       </select>
                       <button type="submit" className="btn-go-live btn-go-live-off" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
                         Update
                       </button>
-                    </form>
+                    </ActionForm>
 
-                    <form action={toggleRecording}>
+                    <ActionForm action={toggleRecording}>
                       <input type="hidden" name="stream_id" value={stream.id} />
-                      <input type="hidden" name="record_stream" value={((stream as any).record_stream || false).toString()} />
-                      <button 
-                        type="submit" 
-                        className={`btn-go-live ${((stream as any).record_stream) ? 'btn-go-live-on' : 'btn-go-live-off'}`}
+                      <input type="hidden" name="record_stream" value={stream.record_stream.toString()} />
+                      <button
+                        type="submit"
+                        className={`btn-go-live ${stream.record_stream ? 'btn-go-live-on' : 'btn-go-live-off'}`}
                         style={{ padding: '6px 12px', fontSize: '0.8rem', minWidth: '100px' }}
                       >
-                        {((stream as any).record_stream) ? '⏺ Recording On' : '⏺ Record Off'}
+                        {stream.record_stream ? 'Recording On' : 'Record Off'}
                       </button>
-                    </form>
-                    <form action={toggleStream}>
+                    </ActionForm>
+                    <ActionForm action={toggleStream}>
                       <input type="hidden" name="stream_id" value={stream.id} />
                       <input type="hidden" name="is_live" value={stream.is_live.toString()} />
                       <button type="submit" className={`btn-go-live ${stream.is_live ? 'btn-go-live-on' : 'btn-go-live-off'}`}>
                         {stream.is_live ? 'Go Offline' : 'Go Live'}
                       </button>
-                    </form>
-                    <form action={deleteStream}>
+                    </ActionForm>
+                    <ActionForm action={deleteStream}>
                       <input type="hidden" name="stream_id" value={stream.id} />
-                      <button 
-                        type="submit" 
+                      <button
+                        type="submit"
                         title="Delete Stream"
-                        style={{ 
-                          background: 'rgba(255, 50, 50, 0.1)', 
-                          color: '#ff4444', 
-                          border: '1px solid rgba(255, 50, 50, 0.3)', 
-                          borderRadius: '8px',
-                          padding: '6px 12px', 
-                          fontSize: '0.8rem',
-                          cursor: 'pointer',
-                          fontWeight: 600
-                        }}
+                        className="danger-btn"
                       >
                         Delete
                       </button>
-                    </form>
+                    </ActionForm>
                   </div>
                   </div>
+                  <StreamCoverUpload
+                    userId={user.id}
+                    streamId={stream.id}
+                    streamName={stream.name}
+                    coverUrl={stream.cover_url || null}
+                    avatarUrl={profile?.avatar_url || null}
+                  />
                   <div className="creds">
                     <span>Server</span><code>{icecastHost}:{icecastPort}</code>
                     <span>Mount</span><code>{stream.mount}</code>
                     <span>Username</span><code>source</code>
-                    <span>Password</span><code>{stationPasswords[stream.mount]}</code>
+                    <span>Password</span>
+                    {stationPasswords[stream.mount] ? (
+                      <code>{stationPasswords[stream.mount]}</code>
+                    ) : (
+                      <ActionForm action={ensureStreamPassword}>
+                        <input type="hidden" name="stream_id" value={stream.id} />
+                        <button type="submit" className="btn-go-live btn-go-live-off" style={{ padding: '4px 10px', fontSize: '0.75rem' }}>
+                          Issue station password
+                        </button>
+                      </ActionForm>
+                    )}
                   </div>
                 </div>
               )) : (
-                <p style={{ color: 'var(--muted)', fontSize: '0.875rem' }}>No streams yet. Create one above!</p>
+                <p style={{ color: 'var(--muted)', fontSize: '0.875rem' }}>No streams yet. Create one above.</p>
               )}
             </div>
           </div>
 
-          {/* Recordings */}
           <div className="dash-section">
             <div className="dash-section-title">Recordings</div>
             <RecordingsManager />
           </div>
 
-          {/* Config */}
           <div className="config-panel">
             <div style={{ fontWeight: 600, marginBottom: '12px' }}>Streaming</div>
             <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--muted)', lineHeight: 1.5 }}>

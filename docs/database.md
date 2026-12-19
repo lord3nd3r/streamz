@@ -1,193 +1,63 @@
 # Database Schema
 
-Streamz uses **Supabase** (hosted Postgres) with two core tables. TypeScript types are maintained in [`types/supabase.ts`](../types/supabase.ts).
-
----
+Streamz uses **Supabase** (hosted Postgres). Apply [`supabase/migrations/20261219_audit_hardening.sql`](../supabase/migrations/20261219_audit_hardening.sql) and [`supabase/migrations/20261219_stream_cover_url.sql`](../supabase/migrations/20261219_stream_cover_url.sql) before running the app. TypeScript types live in [`types/supabase.ts`](../types/supabase.ts).
 
 ## Tables
 
 ### `profiles`
 
-Stores user profile data, linked 1:1 with Supabase Auth's `auth.users` table.
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | `uuid` | Primary key, references `auth.users.id` |
+| `username` | `text` | Display name / DJ name |
+| `full_name` | `text` | Full name |
+| `avatar_url` | `text` | Cover art URL |
+| `role` | `text` | `'dj'` or `'listener'` |
+| `is_admin` | `boolean` | Site administrator |
+| `is_banned` | `boolean` | Site-wide ban |
+| `last_seen` | `timestamptz` | Presence heartbeat |
+| `updated_at` | `timestamptz` | Last profile update |
 
-| Column | Type | Nullable | Default | Description |
-|--------|------|----------|---------|-------------|
-| `id` | `uuid` | No | — | Primary key, references `auth.users.id` |
-| `username` | `text` | Yes | `null` | Display name / DJ name |
-| `full_name` | `text` | Yes | `null` | Full name |
-| `avatar_url` | `text` | Yes | `null` | Profile picture URL |
-| `role` | `text` | Yes | `null` | Either `'dj'` or `'listener'` |
-| `updated_at` | `timestamptz` | Yes | `null` | Last profile update |
-
-**SQL:**
-
-```sql
-CREATE TABLE public.profiles (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  username TEXT,
-  full_name TEXT,
-  avatar_url TEXT,
-  role TEXT CHECK (role IN ('dj', 'listener')),
-  updated_at TIMESTAMPTZ
-);
-```
-
----
+Users can update their own `username`, `avatar_url`, and `last_seen`. A trigger copies `is_admin` and `is_banned` from the previous row unless the caller is the service role.
 
 ### `live_streams`
 
-Represents a stream mount point created by a DJ.
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | `uuid` | Primary key |
+| `dj_id` | `uuid` | Owner |
+| `name` | `text` | Station name |
+| `mount` | `text` | Unique Icecast mount |
+| `genre` | `text` | Genre label |
+| `is_live` | `boolean` | True while Icecast has a source |
+| `listeners_count` | `integer` | Synced from Icecast |
+| `record_stream` | `boolean` | Whether the sync daemon records the mount |
+| `cover_url` | `text` | Optional per-channel cover. UI falls back to the DJ `avatar_url` when null |
+| `created_at` | `timestamptz` | Creation time |
 
-| Column | Type | Nullable | Default | Description |
-|--------|------|----------|---------|-------------|
-| `id` | `uuid` | No | `gen_random_uuid()` | Primary key |
-| `dj_id` | `uuid` | No | — | Foreign key → `profiles.id` |
-| `name` | `text` | No | — | Human-readable stream name |
-| `mount` | `text` | No | — | Icecast mount path (e.g. `/live/dj-chill-vibes-123456`) |
-| `is_live` | `boolean` | No | `false` | Whether the stream is currently active |
-| `listeners_count` | `integer` | No | `0` | Current listener count |
-| `created_at` | `timestamptz` | No | `now()` | Creation timestamp |
+New stations are inserted with `is_live = false`. The sync daemon sets `is_live` from Icecast.
 
-**SQL:**
+### `chat_messages`, `chat_bans`, `chat_mods`
 
-```sql
-CREATE TABLE public.live_streams (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  dj_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  mount TEXT NOT NULL,
-  is_live BOOLEAN NOT NULL DEFAULT false,
-  listeners_count INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
+Chat messages store `user_id` and a server-derived `username`. Bans and mods are keyed by `banned_user_id` / `mod_user_id`. Username columns remain for display and backfill.
 
----
+### `recordings` and `published_mixes`
 
-## Relationships
+`recordings` indexes files written by the sync daemon (`filename`, `dj_id`, `mount`). `published_mixes` is the public archive.
 
-```mermaid
-erDiagram
-    auth_users ||--|| profiles : "1:1 (id)"
-    profiles ||--o{ live_streams : "1:many (dj_id)"
+## Row Level Security
 
-    profiles {
-        uuid id PK
-        text username
-        text full_name
-        text avatar_url
-        text role
-        timestamptz updated_at
-    }
+RLS is enabled on every public table in the migration.
 
-    live_streams {
-        uuid id PK
-        uuid dj_id FK
-        text name
-        text mount
-        boolean is_live
-        integer listeners_count
-        timestamptz created_at
-    }
-```
+- Profiles: public read; users insert/update only their own row; privilege columns are trigger-protected.
+- Live streams: public read; DJs insert/update/delete only their own rows.
+- Chat messages: public read; authenticated insert must use `auth.uid()` as `user_id`; delete allowed for the author, stream DJ, stream mod, or admin.
+- Chat bans/mods: public read; only the stream DJ or an admin can write.
+- Recordings: DJs and admins can read their rows.
+- Published mixes: public read; DJs insert their own rows.
 
----
-
-## Row Level Security (RLS)
-
-> **Important:** These policies must be enabled in Supabase for the application to function correctly.
-
-### Profiles
-
-```sql
--- Enable RLS
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-
--- Users can read any profile (for stream listings)
-CREATE POLICY "Public profiles are viewable by everyone"
-  ON public.profiles FOR SELECT
-  USING (true);
-
--- Users can only update their own profile
-CREATE POLICY "Users can update own profile"
-  ON public.profiles FOR UPDATE
-  USING (auth.uid() = id);
-
--- Auto-create profile on signup (via trigger)
-CREATE POLICY "Users can insert own profile"
-  ON public.profiles FOR INSERT
-  WITH CHECK (auth.uid() = id);
-```
-
-### Live Streams
-
-```sql
--- Enable RLS
-ALTER TABLE public.live_streams ENABLE ROW LEVEL SECURITY;
-
--- Anyone can view live streams (for the home page)
-CREATE POLICY "Live streams are viewable by everyone"
-  ON public.live_streams FOR SELECT
-  USING (true);
-
--- DJs can only insert their own streams
-CREATE POLICY "DJs can create own streams"
-  ON public.live_streams FOR INSERT
-  WITH CHECK (auth.uid() = dj_id);
-
--- DJs can only update their own streams
-CREATE POLICY "DJs can update own streams"
-  ON public.live_streams FOR UPDATE
-  USING (auth.uid() = dj_id);
-
--- DJs can only delete their own streams
-CREATE POLICY "DJs can delete own streams"
-  ON public.live_streams FOR DELETE
-  USING (auth.uid() = dj_id);
-```
-
----
+Cover uploads go to the public `covers` bucket under `{auth.uid()}/...`.
 
 ## Auto-Create Profile Trigger
 
-When a user signs up through Supabase Auth, a profile row should be created automatically:
-
-```sql
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
-BEGIN
-  INSERT INTO public.profiles (id, username, full_name, avatar_url)
-  VALUES (
-    NEW.id,
-    NEW.raw_user_meta_data->>'username',
-    NEW.raw_user_meta_data->>'full_name',
-    NEW.raw_user_meta_data->>'avatar_url'
-  );
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW
-  EXECUTE FUNCTION public.handle_new_user();
-```
-
----
-
-## TypeScript Types
-
-The database types in `types/supabase.ts` mirror the schema above. These are manually maintained — if you change the schema, update the types to match.
-
-Key types used throughout the application:
-
-```typescript
-import type { Database } from '@/types/supabase'
-
-// Row types (what you get from SELECT)
-type Profile = Database['public']['Tables']['profiles']['Row']
-type LiveStream = Database['public']['Tables']['live_streams']['Row']
-
-// Insert types (what you pass to INSERT)
-type NewStream = Database['public']['Tables']['live_streams']['Insert']
-```
+`handle_new_user` inserts a profile from `raw_user_meta_data` with `is_admin = false` and `is_banned = false`.

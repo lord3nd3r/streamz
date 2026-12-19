@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 export default function Register() {
   const [email, setEmail] = useState('')
@@ -26,6 +27,7 @@ export default function Register() {
     if (error) {
       setError(error.message)
     } else {
+      router.push('/dashboard')
       router.refresh()
     }
   }
@@ -33,10 +35,10 @@ export default function Register() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-          <span className="wordmark">Streamz</span>
+        <div style={{ marginBottom: '8px' }}>
+          <Link href="/" className="wordmark">Streamz</Link>
         </div>
-        <h1 className="auth-title">Create Account</h1>
+        <h1 className="auth-title">Register</h1>
         {error && <div className="form-error">{error}</div>}
         <form onSubmit={handleSignUp} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div>
@@ -55,7 +57,7 @@ export default function Register() {
             {loading ? 'Creating account…' : 'Start Streaming'}
           </button>
         </form>
-        <p style={{ marginTop: '24px', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--muted)' }}>
+        <p style={{ marginTop: '24px', fontSize: '0.8125rem', color: 'var(--muted)' }}>
           Already have an account?{' '}
           <a href="/login" className="form-link">Log in</a>
         </p>

@@ -1,8 +1,9 @@
 import { MetadataRoute } from 'next'
+import { STREAM_GENRES } from '@/lib/slug'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://streamz.lol'
-  const genres = ['Progressive', 'Deep House', 'Techno', 'Trance', 'Breakbeats', 'Drum & Bass', 'Dubstep', 'Hardstyle', 'Psytrance']
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://streamz.lol').replace(/\/$/, '')
+  const genres = STREAM_GENRES.filter((genre) => genre !== 'Other')
 
   const genreUrls = genres.map((genre) => ({
     url: `${baseUrl}/genre/${encodeURIComponent(genre)}`,

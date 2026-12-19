@@ -2,12 +2,13 @@ import Link from 'next/link'
 import LiveTally from '@/components/LiveTally'
 
 interface SidebarProps {
-  active?: 'home' | 'dashboard' | 'profile' | 'mixes' | 'admin'
+  active?: 'home' | 'genres' | 'dashboard' | 'profile' | 'mixes' | 'admin'
   liveCount?: number
 }
 
 const links = [
   { href: '/', id: 'home', label: 'On Air' },
+  { href: '/genres', id: 'genres', label: 'Genres' },
   { href: '/mixes', id: 'mixes', label: 'Mixes' },
   { href: '/dashboard', id: 'dashboard', label: 'Dashboard' },
   { href: '/profile', id: 'profile', label: 'Profile' },

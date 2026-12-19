@@ -12,7 +12,7 @@ Next.js / sync         →  shared recordings volume
 
 ## Request flow
 
-- Home, genre, mixes, and stream pages load on the server. Home refreshes every 15 seconds.
+- Home, genres, genre, mixes, and stream pages load on the server. Home refreshes every 15 seconds.
 - `proxy.ts` refreshes the session, blocks banned users, and protects `/dashboard`, `/admin`, and `/profile`.
 - Dashboard and admin mutations are server actions that re-check the session and return errors.
 - Chat send and moderation go through `/api/chat` and `/api/chat/moderate`.

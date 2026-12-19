@@ -16,6 +16,8 @@ export default async function Page() {
     .from('live_streams')
     .select('*, profiles ( username, avatar_url )')
     .eq('is_live', true)
+    .order('listeners_count', { ascending: false, nullsFirst: false })
+    .order('name', { ascending: true })
 
   return <HomeClient liveStreams={liveStreams || []} userEmail={user?.email} />
 }

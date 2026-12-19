@@ -3,12 +3,11 @@
 import { useAudio } from '@/context/AudioContext'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
 import CoverArt from '@/components/CoverArt'
 import { livePlaybackUrl, publicLiveUrl } from '@/lib/playback'
-import { STREAM_GENRES } from '@/lib/slug'
 import type { LiveStream } from '@/types/supabase'
 
 type HomeStream = LiveStream & {
@@ -29,7 +28,6 @@ function channelLabel(index: number) {
 export default function Home({ liveStreams: initialLiveStreams, userEmail }: { liveStreams: HomeStream[], userEmail?: string }) {
   const { activeStream, isPlaying, playStream, togglePlay } = useAudio()
   const router = useRouter()
-  const [genreFilter, setGenreFilter] = useState('All')
 
   useEffect(() => {
     const timer = setInterval(() => router.refresh(), 15000)
@@ -55,29 +53,13 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
   }
 
   const ranked = useMemo(
-    () => [...(initialLiveStreams || [])].sort((a, b) => (b.listeners_count || 0) - (a.listeners_count || 0)),
+    () => [...(initialLiveStreams || [])]
+      .filter((stream) => stream.is_live)
+      .sort((a, b) => (b.listeners_count || 0) - (a.listeners_count || 0) || a.name.localeCompare(b.name)),
     [initialLiveStreams]
   )
 
-  const liveGenres = useMemo(() => {
-    const present = new Set(ranked.map((stream) => stream.genre || 'Other'))
-    return ['All', ...STREAM_GENRES.filter((genre) => present.has(genre))]
-  }, [ranked])
-
-  const visible = genreFilter === 'All'
-    ? ranked
-    : ranked.filter((stream) => (stream.genre || 'Other') === genreFilter)
-
   const listeners = ranked.reduce((sum, stream) => sum + (stream.listeners_count || 0), 0)
-
-  const liveByGenre = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const stream of ranked) {
-      const genre = stream.genre || 'Other'
-      counts[genre] = (counts[genre] || 0) + 1
-    }
-    return counts
-  }, [ranked])
 
   return (
     <>
@@ -106,26 +88,11 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
 
           <section>
             <div className="kicker">Live now</div>
-            {liveGenres.length > 1 && (
-              <div className="genre-filters">
-                {liveGenres.map((genre) => (
-                  <button
-                    key={genre}
-                    type="button"
-                    className={genreFilter === genre ? 'genre-pill is-active' : 'genre-pill'}
-                    onClick={() => setGenreFilter(genre)}
-                  >
-                    {genre}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {visible.length > 0 ? (
+            {ranked.length > 0 ? (
               <div className="broadcast-grid">
-                {visible.map((stream, index) => {
+                {ranked.map((stream, index) => {
                   const playing = activeStream?.id === stream.id && isPlaying
-                  const featured = index === 0 && genreFilter === 'All' && visible.length > 1
+                  const featured = index === 0 && ranked.length > 1
                   return (
                     <Link
                       key={stream.id}
@@ -179,23 +146,6 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
             ) : (
               <div className="empty">Nothing is on the air right now.</div>
             )}
-          </section>
-
-          <section>
-            <div className="kicker">Genres</div>
-            <div className="genre-grid">
-              {STREAM_GENRES.filter((g) => g !== 'Other').map((g) => (
-                <Link key={g} href={`/genre/${encodeURIComponent(g)}`} className="genre-tile">
-                  <CoverArt seed={g} />
-                  <span className="genre-tile-scrim">
-                    <span className="genre-tile-name">{g}</span>
-                    <span className="genre-tile-count">
-                      {(liveByGenre[g] || 0) > 0 ? `${liveByGenre[g]} live` : 'Directory'}
-                    </span>
-                  </span>
-                </Link>
-              ))}
-            </div>
           </section>
         </div>
       </div>

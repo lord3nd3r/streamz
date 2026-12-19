@@ -152,6 +152,8 @@ button, input, select, textarea { font: inherit; }
   font-weight: 500;
   letter-spacing: 0.01em;
   background: transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-link:hover,

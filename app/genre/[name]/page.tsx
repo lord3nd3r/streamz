@@ -8,9 +8,17 @@ import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
 
 export const dynamic = 'force-dynamic'
 
+function decodeGenreParam(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 export default async function GenrePage({ params }: { params: Promise<{ name: string }> }) {
   const { name } = await params
-  const genreName = name
+  const genreName = decodeGenreParam(name)
   let userEmail: string | undefined
   let liveCount = 0
   let streams: Array<{

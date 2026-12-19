@@ -1,13 +1,43 @@
 import { createClient } from '@/lib/supabase/server'
 import HomeClient from '@/components/HomeClient'
+import JsonLd from '@/components/JsonLd'
 import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
+import { siteOrigin } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+function homeJsonLd() {
+  const origin = siteOrigin()
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Streamz',
+      url: origin,
+      description:
+        'Tune into live DJ sets, discover deep house, techno, trance, and breakbeats. Listen ad-free on Streamz.',
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: 'Streamz',
+      url: origin,
+      logo: `${origin}/art/1.png`,
+    },
+  ]
+}
+
 export default async function Page() {
+  const jsonLd = <JsonLd data={homeJsonLd()} />
+
   if (isUiPreview()) {
-    return <HomeClient liveStreams={PREVIEW_STREAMS} />
+    return (
+      <>
+        {jsonLd}
+        <HomeClient liveStreams={PREVIEW_STREAMS} />
+      </>
+    )
   }
 
   const supabase = await createClient()
@@ -19,5 +49,10 @@ export default async function Page() {
     .order('listeners_count', { ascending: false, nullsFirst: false })
     .order('name', { ascending: true })
 
-  return <HomeClient liveStreams={liveStreams || []} userEmail={user?.email} />
+  return (
+    <>
+      {jsonLd}
+      <HomeClient liveStreams={liveStreams || []} userEmail={user?.email} />
+    </>
+  )
 }

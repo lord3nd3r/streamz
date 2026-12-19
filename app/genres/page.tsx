@@ -5,9 +5,34 @@ import CoverArt from '@/components/CoverArt'
 import Link from 'next/link'
 import { STREAM_GENRES } from '@/lib/slug'
 import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
+import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
+
+const title = 'Electronic Music Genres · Streamz'
+const description =
+  'Browse live electronic music DJ streams by genre, including techno, trance, deep house, drum and bass, and more on Streamz.'
+
+export const metadata: Metadata = {
+  title: { absolute: title },
+  description,
+  alternates: { canonical: '/genres' },
+  openGraph: {
+    title,
+    description,
+    url: '/genres',
+    siteName: 'Streamz',
+    type: 'website',
+    images: ['/art/1.png'],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title,
+    description,
+    images: ['/art/1.png'],
+  },
+}
 
 function liveByGenre(streams: { genre: string | null }[]) {
   const counts: Record<string, number> = {}

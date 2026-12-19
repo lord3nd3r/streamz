@@ -17,6 +17,11 @@ import {
   toggleStream,
   updateGenre,
 } from './actions'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+}
 
 export default async function Dashboard() {
   const supabase = await createClient()

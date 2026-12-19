@@ -2,9 +2,34 @@ import { createClient } from '@/lib/supabase/server'
 import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
 import MixesClient from './MixesClient'
+import type { Metadata } from 'next'
 
 export const revalidate = 0
 export const dynamic = 'force-dynamic'
+
+const title = 'Recorded DJ Mixes · Streamz'
+const description =
+  'Listen to recorded DJ mixes from the Streamz station archive, including full electronic sets saved from live broadcasts.'
+
+export const metadata: Metadata = {
+  title: { absolute: title },
+  description,
+  alternates: { canonical: '/mixes' },
+  openGraph: {
+    title,
+    description,
+    url: '/mixes',
+    siteName: 'Streamz',
+    type: 'website',
+    images: ['/art/1.png'],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title,
+    description,
+    images: ['/art/1.png'],
+  },
+}
 
 export default async function MixesPage() {
   const supabase = await createClient()

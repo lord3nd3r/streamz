@@ -5,8 +5,13 @@ import Topbar from '@/components/Topbar'
 import AdminClient from './AdminClient'
 import { toggleAdmin, toggleBan } from './actions'
 import type { Profile } from '@/types/supabase'
+import type { Metadata } from 'next'
 
 export const revalidate = 0
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+}
 
 export default async function AdminPage() {
   const supabase = await createClient()

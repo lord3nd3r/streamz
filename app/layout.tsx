@@ -18,9 +18,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://streamz.lol'),
   title: {
     template: '%s | Streamz',
     default: 'Streamz — Live Electronic Music DJ Streams',
+  },
+  alternates: {
+    canonical: '/',
   },
   description: "Tune into live DJ sets, discover deep house, techno, trance, and breakbeats. Listen ad-free on Streamz.",
   keywords: ["live dj", "electronic music", "streaming", "techno", "trance", "house", "dubstep", "breakbeats", "drum & bass", "mixxx"],

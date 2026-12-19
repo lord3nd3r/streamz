@@ -5,6 +5,11 @@ import Topbar from '@/components/Topbar'
 import { revalidatePath } from 'next/cache'
 import { getAuthedProfile } from '@/lib/auth'
 import ActionForm from '@/components/ActionForm'
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+}
 
 export default async function ProfilePage() {
   const supabase = await createClient()

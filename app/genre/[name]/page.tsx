@@ -5,14 +5,42 @@ import CoverArt from '@/components/CoverArt'
 import Link from 'next/link'
 import { escapeIlike } from '@/lib/slug'
 import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
+import { decodeGenreParam, genreDisplayTitle, siteOrigin } from '@/lib/seo'
+import JsonLd from '@/components/JsonLd'
+import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
 
-function decodeGenreParam(value: string): string {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ name: string }>
+}): Promise<Metadata> {
+  const { name } = await params
+  const genreName = decodeGenreParam(name)
+  const displayTitle = genreDisplayTitle(genreName)
+  const title = `${displayTitle} Live DJ Streams · Streamz`
+  const description = `Listen to live ${displayTitle} DJ streams on Streamz. Tune into ${displayTitle} stations broadcasting electronic music now.`
+  const canonical = `/genre/${encodeURIComponent(genreName)}`
+
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: 'Streamz',
+      type: 'website',
+      images: ['/art/1.png'],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: ['/art/1.png'],
+    },
   }
 }
 
@@ -58,11 +86,39 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
     liveCount = liveRows?.length || 0
   }
 
-  const displayTitle = genreName.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+  const displayTitle = genreDisplayTitle(genreName)
   const genreLiveCount = streams.length
+  const origin = siteOrigin()
+  const genreUrl = `${origin}/genre/${encodeURIComponent(genreName)}`
 
   return (
     <>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'On Air',
+              item: `${origin}/`,
+            },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: 'Genres',
+              item: `${origin}/genres`,
+            },
+            {
+              '@type': 'ListItem',
+              position: 3,
+              name: displayTitle,
+              item: genreUrl,
+            },
+          ],
+        }}
+      />
       <Sidebar active="genres" liveCount={liveCount} />
       <div className="main-content">
         <Topbar userEmail={userEmail} />

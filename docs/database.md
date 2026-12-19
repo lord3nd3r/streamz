@@ -1,6 +1,6 @@
 # Database Schema
 
-Streamz uses **Supabase** (hosted Postgres). Apply [`supabase/migrations/20261219_audit_hardening.sql`](../supabase/migrations/20261219_audit_hardening.sql) and [`supabase/migrations/20261219_stream_cover_url.sql`](../supabase/migrations/20261219_stream_cover_url.sql) before running the app. TypeScript types live in [`types/supabase.ts`](../types/supabase.ts).
+Streamz uses **Supabase** (hosted Postgres). Apply [`supabase/migrations/20261219_audit_hardening.sql`](../supabase/migrations/20261219_audit_hardening.sql), [`supabase/migrations/20261219_stream_cover_url.sql`](../supabase/migrations/20261219_stream_cover_url.sql), and [`supabase/migrations/20261219_review_fixes.sql`](../supabase/migrations/20261219_review_fixes.sql) before running the app. TypeScript types live in [`types/supabase.ts`](../types/supabase.ts).
 
 ## Tables
 
@@ -32,6 +32,8 @@ Users can update their own `username`, `avatar_url`, and `last_seen`. A trigger 
 | `is_live` | `boolean` | True while Icecast has a source |
 | `listeners_count` | `integer` | Synced from Icecast |
 | `record_stream` | `boolean` | Whether the sync daemon records the mount |
+| `broadcast_enabled` | `boolean` | Persistent permission checked by Icecast auth. Default true |
+| `recording_status` | `text` | `idle`, `recording`, or `stopping` |
 | `cover_url` | `text` | Optional per-channel cover. UI falls back to the DJ `avatar_url` when null |
 | `created_at` | `timestamptz` | Creation time |
 
@@ -43,7 +45,7 @@ Chat messages store `user_id` and a server-derived `username`. Bans and mods are
 
 ### `recordings` and `published_mixes`
 
-`recordings` indexes files written by the sync daemon (`filename`, `dj_id`, `mount`). `published_mixes` is the public archive.
+`recordings` indexes finalized files written by the sync daemon (`id`, `filename`, `dj_id`, `mount`, `status`). `published_mixes` is the public archive and references `recordings.id` when the migration has been applied.
 
 ## Row Level Security
 
@@ -51,10 +53,10 @@ RLS is enabled on every public table in the migration.
 
 - Profiles: public read; users insert/update only their own row; privilege columns are trigger-protected.
 - Live streams: public read; DJs insert/update/delete only their own rows.
-- Chat messages: public read; authenticated insert must use `auth.uid()` as `user_id`; delete allowed for the author, stream DJ, stream mod, or admin.
+- Chat messages: public read; authenticated insert must use `auth.uid()` as `user_id`, match the profile username, and pass site-ban and chat-ban checks; delete allowed for the author, stream DJ, stream mod, or admin.
 - Chat bans/mods: public read; only the stream DJ or an admin can write.
 - Recordings: DJs and admins can read their rows.
-- Published mixes: public read; DJs insert their own rows.
+- Published mixes: public read; DJs insert only recordings they own; DJs and admins can unpublish.
 
 Cover uploads go to the public `covers` bucket under `{auth.uid()}/...`.
 

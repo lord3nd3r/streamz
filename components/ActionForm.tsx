@@ -24,6 +24,7 @@ export default function ActionForm({
         setError(null)
         const result = await action(formData)
         if (result && 'error' in result && result.error) setError(result.error)
+        else if (result && 'warning' in result && result.warning) setError(result.warning)
       }}
     >
       {children}

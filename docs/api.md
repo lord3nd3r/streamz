@@ -19,7 +19,7 @@ GET /api/recordings/:name
 DELETE /api/recordings/:name
 ```
 
-`GET` streams the file when it is a published mix, or when the caller owns it. `DELETE` requires ownership or admin. Filenames are constrained with `path.basename()` and a `.mp3` suffix.
+`GET` streams the file when it is a published mix, or when the caller owns it. Byte-range requests are supported. `DELETE` requires ownership or admin and refuses to delete a published master until the mix is unpublished. Filenames are constrained with `path.basename()` and a `.mp3` suffix.
 
 ## Chat
 
@@ -30,15 +30,16 @@ POST /api/chat/moderate
 
 `POST /api/chat` validates the session, ban state, stream id, and rate limit, then inserts a message with the server-side username and `user_id`.
 
-`POST /api/chat/moderate` accepts `{ stream_id, action, target_username }` where `action` is `ban`, `mod`, `demod`, or `purge`. Mods may purge. Only the stream DJ or an admin may ban or assign mods.
+`POST /api/chat/moderate` accepts `{ stream_id, action, target_user_id }` where `action` is `ban`, `mod`, `demod`, or `purge`. Mods may purge. Only the stream DJ or an admin may ban or assign mods.
 
 ## Mixes
 
 ```
 POST /api/mixes
+DELETE /api/mixes
 ```
 
-Publishes a recording the caller owns. Body: `{ filename, title }`.
+`POST` publishes a recording the caller owns. Body: `{ recording_id, filename, title }`. `DELETE` unpublishes a mix without deleting the master. Body: `{ mix_id }` or `{ recording_id }`.
 
 ## Icecast authentication
 
@@ -46,7 +47,7 @@ Publishes a recording the caller owns. Body: `{ filename, title }`.
 GET|POST /api/icecast/auth
 ```
 
-Icecast URL auth webhook. Requires `ICECAST_AUTH_SECRET` as `?secret=` or `x-icecast-auth-secret`. Checks that the mount exists, the DJ is not banned, and the source password matches the per-station secret. If the mount has no station secret yet, `ICECAST_ALLOW_LEGACY_SOURCE_PASSWORD=true` allows `ICECAST_SOURCE_PASSWORD`.
+Icecast URL auth webhook. Requires `ICECAST_AUTH_SECRET` as `?secret=` or `x-icecast-auth-secret`. Checks that the mount exists, broadcast is enabled, the DJ is not banned, and the source password matches the per-station secret. If the mount has no station secret yet, `ICECAST_ALLOW_LEGACY_SOURCE_PASSWORD=true` allows `ICECAST_SOURCE_PASSWORD`.
 
 The handler always returns HTTP 200 with `icecast-auth-user: 1` or `0`. It does not create station secrets.
 
@@ -54,8 +55,9 @@ The handler always returns HTTP 200 with `icecast-auth-user: 1` or `0`. It does 
 
 Dashboard actions live in `app/dashboard/actions.ts` and return `{ error?: string }`.
 
-- `createStream` — issues a station password and inserts `is_live: false`
-- `toggleStream` — flips `is_live`; going offline calls `disconnectMount()`
+- `createStream` — reserves the station row, then issues a station password; inserts `is_live: false`
+- `disconnectEncoder` — one-time Icecast `killsource`; the sync worker owns `is_live`
+- `setBroadcastEnabled` — persistent broadcast permission checked by Icecast auth
 - `deleteStream` — deletes the row, removes the station password, disconnects Icecast
 - `updateGenre` / `toggleRecording` — owner-scoped updates
 - `ensureStreamPassword` — issues a password for a legacy mount that does not have one

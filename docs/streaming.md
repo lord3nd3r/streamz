@@ -9,7 +9,7 @@ Streamz uses Icecast 2. DJs create a station in the dashboard, copy the mount an
 | Port | `8000` |
 | Auth | URL webhook `/api/icecast/auth?secret=...` |
 | Passwords | Injected at container start from env |
-| Recording | Sync daemon `curl` plus Icecast `dump-file` into `./recordings` |
+| Recording | Sync daemon `curl` into `./recordings` when the DJ enables recording |
 
 `icecast.xml` in git is a template. It does not contain real passwords.
 
@@ -20,7 +20,7 @@ Streamz uses Icecast 2. DJs create a station in the dashboard, copy the mount an
 3. Copy server, mount, username `source`, and the station password.
 4. Start the encoder.
 5. The sync daemon marks the station live within about 10 seconds.
-6. **Go Offline** disconnects the Icecast source.
+6. **Disconnect encoder** kicks the current Icecast source. **Broadcast off** stores a persistent permission that `/api/icecast/auth` rejects until the DJ turns broadcast back on.
 
 ## Listening
 

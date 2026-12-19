@@ -39,13 +39,23 @@ async function handleAuth(request: Request, params: URLSearchParams) {
 
   try {
     const admin = createAdminClient()
-    const { data: stream } = await admin
+    let streamQuery = await admin
       .from('live_streams')
-      .select('dj_id')
+      .select('dj_id, broadcast_enabled')
       .eq('mount', mount)
       .maybeSingle()
 
+    if (streamQuery.error && /broadcast_enabled/i.test(streamQuery.error.message)) {
+      streamQuery = await admin
+        .from('live_streams')
+        .select('dj_id')
+        .eq('mount', mount)
+        .maybeSingle() as typeof streamQuery
+    }
+
+    const stream = streamQuery.data as { dj_id: string; broadcast_enabled?: boolean } | null
     if (!stream?.dj_id) return verdict(false, 'unknown station')
+    if (stream.broadcast_enabled === false) return verdict(false, 'broadcast disabled')
 
     const { data: profile } = await admin
       .from('profiles')

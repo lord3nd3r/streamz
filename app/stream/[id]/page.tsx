@@ -1,7 +1,7 @@
-import { createClient } from '@/lib/supabase/server'
 import { getStreamById, type StreamWithDj } from '@/lib/streams'
 import { siteOrigin } from '@/lib/seo'
 import JsonLd from '@/components/JsonLd'
+import { getNavState } from '@/lib/nav'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import StreamClient from './StreamClient'
@@ -84,8 +84,7 @@ export async function generateMetadata({
 
 export default async function StreamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const nav = await getNavState()
   const stream = await getStreamById(id)
 
   if (!stream) notFound()
@@ -147,7 +146,7 @@ export default async function StreamPage({ params }: { params: Promise<{ id: str
           },
         ]}
       />
-      <StreamClient stream={stream} userEmail={user?.email} />
+      <StreamClient stream={stream} userEmail={nav.userEmail} signedIn={nav.signedIn} isAdmin={nav.isAdmin} />
     </>
   )
 }

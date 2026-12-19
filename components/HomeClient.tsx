@@ -25,7 +25,17 @@ function channelLabel(index: number) {
   return `CH ${String(index + 1).padStart(2, '0')}`
 }
 
-export default function Home({ liveStreams: initialLiveStreams, userEmail }: { liveStreams: HomeStream[], userEmail?: string }) {
+export default function Home({
+  liveStreams: initialLiveStreams,
+  userEmail,
+  signedIn = false,
+  isAdmin = false,
+}: {
+  liveStreams: HomeStream[]
+  userEmail?: string
+  signedIn?: boolean
+  isAdmin?: boolean
+}) {
   const { activeStream, isPlaying, playStream, togglePlay } = useAudio()
   const router = useRouter()
 
@@ -37,7 +47,7 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
   const handlePlayClick = (e: React.MouseEvent, stream: HomeStream) => {
     e.preventDefault()
     e.stopPropagation()
-    const playable = { ...stream, mount: livePlaybackUrl(stream.mount) }
+    const playable = { ...stream, mount: livePlaybackUrl(stream.mount), kind: 'live' as const }
     if (activeStream?.id === stream.id) togglePlay()
     else playStream(playable)
   }
@@ -63,7 +73,7 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
 
   return (
     <>
-      <Sidebar active="home" liveCount={ranked.length} />
+      <Sidebar active="home" liveCount={ranked.length} signedIn={signedIn} isAdmin={isAdmin} />
       <div className="main-content">
         <Topbar userEmail={userEmail} />
         <div className="page">

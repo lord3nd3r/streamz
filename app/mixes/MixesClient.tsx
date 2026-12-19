@@ -4,6 +4,7 @@ import { useAudio } from '@/context/AudioContext'
 import CoverArt from '@/components/CoverArt'
 import { recordingPlaybackUrl } from '@/lib/playback'
 import type { PublishedMix } from '@/types/supabase'
+import Link from 'next/link'
 
 type MixView = PublishedMix & {
   profiles: { username: string | null; avatar_url: string | null } | null
@@ -13,7 +14,12 @@ export default function MixesClient({ initialMixes }: { initialMixes: MixView[] 
   const { activeStream, isPlaying, playStream, togglePlay } = useAudio()
 
   if (initialMixes.length === 0) {
-    return <div className="empty">No mixes have been published yet.</div>
+    return (
+      <div className="empty">
+        No mixes have been published yet.{' '}
+        <Link href="/">Listen to live On Air sets</Link>
+      </div>
+    )
   }
 
   return (
@@ -23,6 +29,7 @@ export default function MixesClient({ initialMixes }: { initialMixes: MixView[] 
           id: mix.id,
           name: mix.title,
           mount: recordingPlaybackUrl(mix.filename),
+          kind: 'archive' as const,
           profiles: mix.profiles
         }
 
@@ -30,12 +37,14 @@ export default function MixesClient({ initialMixes }: { initialMixes: MixView[] 
 
         return (
           <div key={mix.id} className="mix-card">
-            <div
+            <button
+              type="button"
               className="mix-art"
+              aria-label={isThisPlaying ? `Pause ${mix.title}` : `Play ${mix.title}`}
               onClick={() => activeStream?.id === mix.id ? togglePlay() : playStream(pseudoStream)}
             >
               <CoverArt seed={mix.title} avatarUrl={mix.profiles?.avatar_url} sizes="84px" />
-            </div>
+            </button>
 
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="mix-title">{mix.title}</div>

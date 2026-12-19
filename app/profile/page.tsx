@@ -47,7 +47,7 @@ export default async function ProfilePage() {
 
   return (
     <>
-      <Sidebar active="profile" />
+      <Sidebar active="profile" signedIn isAdmin={Boolean(profile?.is_admin)} />
       <div className="main-content">
         <Topbar userEmail={user.email} />
 

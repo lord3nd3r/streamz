@@ -996,6 +996,13 @@ button, input, select, textarea { font: inherit; }
   overflow: hidden;
   cursor: pointer;
   background: #000;
+  border: 0;
+  padding: 0;
+}
+
+.mix-art:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
 }
 
 .mix-title {

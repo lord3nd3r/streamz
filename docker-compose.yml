@@ -79,15 +79,17 @@ services:
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
       - ICECAST_INTERNAL_URL=http://icecast:8000
       - RECORDINGS_DIR=/tmp/dumpfiles
+      - SYNC_HEALTH_PATH=/tmp/sync-health.json
     volumes:
       - ./recordings:/tmp/dumpfiles
     depends_on:
       icecast:
         condition: service_started
     healthcheck:
-      test: ['CMD', 'node', '-e', "process.exit(0)"]
+      test: ['CMD', 'node', 'scripts/sync-healthcheck.js']
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 40s
 
 volumes: {}

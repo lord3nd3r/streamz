@@ -55,7 +55,6 @@
 
     <mount type="default">
         <public>0</public>
-        <dump-file>/tmp/dumpfiles/%Y-%m-%d_%H-%M-%S.mp3</dump-file>
         <authentication type="url">
             <option name="stream_auth" value="__ICECAST_AUTH_URL__"/>
             <option name="auth_header" value="icecast-auth-user: 1"/>

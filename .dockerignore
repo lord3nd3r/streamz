@@ -8,6 +8,7 @@ Dockerfile*
 .nyc_output
 .env*
 recordings
+data
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

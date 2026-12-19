@@ -1,11 +1,10 @@
 import crypto from 'crypto'
 import fs from 'fs'
-import path from 'path'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { readStoreFromDisk, withStore } from '@/lib/secrets-store'
 
 type Store = Record<string, string>
 
-const secretsPath = process.env.STATION_SECRETS_PATH || '/config/station-secrets.json'
 const icecastConfig = process.env.ICECAST_CONFIG || '/config/icecast.xml'
 
 function readTag(name: string): string {
@@ -15,48 +14,6 @@ function readTag(name: string): string {
     return match?.[1]?.trim() || ''
   } catch {
     return ''
-  }
-}
-
-function sleepMs(ms: number) {
-  const lock = new Int32Array(new SharedArrayBuffer(4))
-  Atomics.wait(lock, 0, 0, ms)
-}
-
-function withStore<T>(mutate: (store: Store) => T): T {
-  const dir = path.dirname(secretsPath)
-  fs.mkdirSync(dir, { recursive: true })
-  const lock = `${secretsPath}.lock`
-  let fd: number | null = null
-
-  for (let attempt = 0; attempt < 50; attempt++) {
-    try {
-      fd = fs.openSync(lock, 'wx')
-      break
-    } catch {
-      sleepMs(20)
-    }
-  }
-
-  if (fd === null) {
-    throw new Error('Could not lock station secrets store')
-  }
-
-  try {
-    let store: Store = {}
-    try {
-      store = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ secretsPath, 'utf8')) as Store
-    } catch {
-      store = {}
-    }
-    const result = mutate(store)
-    const tmp = `${secretsPath}.${process.pid}.${Date.now()}.tmp`
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 })
-    fs.renameSync(tmp, secretsPath)
-    return result
-  } finally {
-    try { fs.closeSync(fd) } catch { /* already closed */ }
-    try { fs.unlinkSync(lock) } catch { /* lock already cleared */ }
   }
 }
 
@@ -77,26 +34,27 @@ function randomPassword(): string {
 export function issueStationPassword(mount: string): string {
   const key = normalizeMount(mount)
   const password = randomPassword()
-  withStore((store) => { store[key] = password })
+  withStore((store: Store) => { store[key] = password })
   return password
 }
 
 function readStore(): Store {
-  try {
-    return JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ secretsPath, 'utf8')) as Store
-  } catch {
-    return {}
-  }
+  return readStoreFromDisk() as Store
 }
 
 export function stationPassword(mount: string): string | null {
   const key = normalizeMount(mount)
-  return readStore()[key] || null
+  try {
+    return readStore()[key] || null
+  } catch (err) {
+    console.error('Failed to read station secrets store', err)
+    throw err
+  }
 }
 
 export function removeStationPassword(mount: string) {
   const key = normalizeMount(mount)
-  withStore((store) => { delete store[key] })
+  withStore((store: Store) => { delete store[key] })
 }
 
 function timingSafeEqualString(expected: string, given: string): boolean {
@@ -136,20 +94,27 @@ export function icecastAdminCredentials(): { user: string; pass: string } | null
 
 export { createAdminClient }
 
-export async function disconnectMount(mount: string) {
+export type DisconnectResult = { ok: true } | { ok: false; error: string }
+
+export async function disconnectMount(mount: string): Promise<DisconnectResult> {
   const key = normalizeMount(mount)
-  if (!key) return
+  if (!key) return { ok: false, error: 'Missing mount' }
   const creds = icecastAdminCredentials()
-  if (!creds) return
+  if (!creds) return { ok: false, error: 'Icecast admin credentials are not configured' }
   const base = process.env.ICECAST_INTERNAL_URL || 'http://icecast:8000'
   const url = `${base}/admin/killsource?mount=${encodeURIComponent(key)}`
   try {
-    await fetch(url, {
+    const response = await fetch(url, {
       headers: { Authorization: `Basic ${Buffer.from(`${creds.user}:${creds.pass}`).toString('base64')}` },
       cache: 'no-store',
     })
-  } catch {
-    // Icecast may already be idle. The password check still blocks the next connection.
+    if (!response.ok) {
+      return { ok: false, error: `Icecast disconnect failed (${response.status})` }
+    }
+    return { ok: true }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Icecast disconnect failed'
+    return { ok: false, error: message }
   }
 }
 

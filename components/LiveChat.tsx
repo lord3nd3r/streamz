@@ -27,6 +27,7 @@ interface ContextMenu {
   x: number
   y: number
   nick: string
+  userId: string | null
 }
 
 // Parse CTCP ACTION framing: \x01ACTION text\x01
@@ -163,6 +164,17 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
           setModUsernames(prev => [...prev, payload.new.mod_username as string])
         }
       })
+      .on('postgres_changes', {
+        event: 'DELETE', schema: 'public', table: 'chat_mods',
+        filter: `stream_id=eq.${streamId}`
+      }, (payload) => {
+        if (payload.old.mod_user_id) {
+          setModUserIds(prev => prev.filter(id => id !== payload.old.mod_user_id))
+        }
+        if (payload.old.mod_username) {
+          setModUsernames(prev => prev.filter(name => name !== payload.old.mod_username))
+        }
+      })
       .subscribe()
 
     // Presence channel for user count
@@ -224,14 +236,14 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
   }
 
   // ── Right-click context menu on nick ──
-  const handleNickContext = (e: React.MouseEvent, nick: string) => {
+  const handleNickContext = (e: React.MouseEvent, nick: string, userIdForNick: string | null) => {
     e.preventDefault()
     e.stopPropagation()
     // Position relative to the chat container
     const chatRect = chatScrollRef.current?.parentElement?.getBoundingClientRect()
     const x = e.clientX - (chatRect?.left || 0)
     const y = e.clientY - (chatRect?.top || 0)
-    setCtxMenu({ x, y, nick })
+    setCtxMenu({ x, y, nick, userId: userIdForNick })
   }
 
   // Context menu actions
@@ -248,7 +260,12 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
         const res = await fetch('/api/chat/moderate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ stream_id: streamId, action, target_username: nick }),
+          body: JSON.stringify({
+            stream_id: streamId,
+            action,
+            target_user_id: ctxMenu.userId,
+            target_username: nick,
+          }),
         })
         if (!res.ok) {
           const data = await res.json() as { error?: string }
@@ -337,14 +354,14 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
     .map(parseMessage)
 
   // ── Render a clickable nick with prefix ──
-  const renderNick = (nick: string, isAction: boolean = false) => {
+  const renderNick = (nick: string, isAction: boolean = false, userIdForNick: string | null = null) => {
     const prefix = getNickPrefix(nick)
     const isSelf = nick === username
     const color = isSelf ? '#fff' : getNickColor(nick)
 
     return (
       <span
-        onContextMenu={(e) => handleNickContext(e, nick)}
+        onContextMenu={(e) => handleNickContext(e, nick, userIdForNick)}
         style={{ cursor: isMod ? 'context-menu' : 'default' }}
       >
         {prefix && (
@@ -448,11 +465,11 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
             {/* Message content */}
             {msg.type === 'ACTION' ? (
               <span style={{ color: 'var(--muted)', fontStyle: 'italic' }}>
-                • {renderNick(msg.username, true)}{' '}{msg.text}
+                • {renderNick(msg.username, true, msg.raw.user_id)}{' '}{msg.text}
               </span>
             ) : (
               <span>
-                {renderNick(msg.username)}
+                {renderNick(msg.username, false, msg.raw.user_id)}
                 {' '}
                 <span style={{ color: 'rgba(255,255,255,0.85)' }}>{msg.text}</span>
               </span>

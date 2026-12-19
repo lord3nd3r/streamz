@@ -27,7 +27,7 @@ Next.js / sync         →  shared recordings volume
 
 ## Recording
 
-The sync daemon starts `curl` against an active mount when `record_stream` is true, writes into `RECORDINGS_DIR`, and inserts a `recordings` row. Icecast `dump-file` is also configured as a backup on the same volume.
+The sync daemon is the only recorder. It starts `curl` against an active mount when `record_stream` is true, writes a `.part` file into `RECORDINGS_DIR`, finalizes after validating MP3 bytes, and then inserts a `recordings` row. Icecast `dump-file` is disabled.
 
 ## Security model
 

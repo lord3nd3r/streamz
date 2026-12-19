@@ -4,18 +4,33 @@ import LiveTally from '@/components/LiveTally'
 interface SidebarProps {
   active?: 'home' | 'genres' | 'dashboard' | 'profile' | 'mixes' | 'admin'
   liveCount?: number
+  signedIn?: boolean
+  isAdmin?: boolean
 }
 
-const links = [
+const publicLinks = [
   { href: '/', id: 'home', label: 'On Air' },
   { href: '/genres', id: 'genres', label: 'Genres' },
   { href: '/mixes', id: 'mixes', label: 'Mixes' },
-  { href: '/dashboard', id: 'dashboard', label: 'Dashboard' },
-  { href: '/profile', id: 'profile', label: 'Profile' },
-  { href: '/admin', id: 'admin', label: 'Admin' },
 ] as const
 
-export default function Sidebar({ active = 'home', liveCount = 0 }: SidebarProps) {
+const memberLinks = [
+  { href: '/dashboard', id: 'dashboard', label: 'Dashboard' },
+  { href: '/profile', id: 'profile', label: 'Profile' },
+] as const
+
+export default function Sidebar({
+  active = 'home',
+  liveCount = 0,
+  signedIn = false,
+  isAdmin = false,
+}: SidebarProps) {
+  const links = [
+    ...publicLinks,
+    ...(signedIn ? memberLinks : []),
+    ...(signedIn && isAdmin ? [{ href: '/admin', id: 'admin' as const, label: 'Admin' }] : []),
+  ]
+
   return (
     <header className="site-header">
       <Link href="/" className="wordmark">Streamz</Link>

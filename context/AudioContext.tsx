@@ -2,10 +2,13 @@
 
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react'
 
+export type PlaybackKind = 'live' | 'archive'
+
 export type PlayableStream = {
   id: string
   name: string
   mount: string
+  kind?: PlaybackKind
   cover_url?: string | null
   profiles?: { username: string | null; avatar_url: string | null } | null
 }
@@ -22,7 +25,13 @@ interface AudioContextType {
 
 const AudioCtx = createContext<AudioContextType | undefined>(undefined)
 
-function playbackSrc(mount: string) {
+function playbackKind(stream: PlayableStream | null): PlaybackKind {
+  if (!stream) return 'live'
+  if (stream.kind) return stream.kind
+  return stream.mount.startsWith('/api/recordings/') ? 'archive' : 'live'
+}
+
+function liveSrc(mount: string) {
   return `${mount}${mount.includes('?') ? '&' : '?'}t=${Date.now()}`
 }
 
@@ -44,19 +53,27 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { activeStreamRef.current = activeStream }, [activeStream])
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
 
+  const cancelRetry = useCallback(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+    }
+  }, [])
+
   const scheduleRetry = useCallback(() => {
     const stream = activeStreamRef.current
     const playing = isPlayingRef.current
-    if (!stream || !playing) return
+    if (!stream || !playing || playbackKind(stream) !== 'live') return
 
     retryCountRef.current++
     const attempt = retryCountRef.current
     const delay = Math.min(1000 * Math.pow(2, attempt - 1), 15000)
 
-    if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
+    cancelRetry()
     retryTimerRef.current = setTimeout(() => {
-      if (!audioRef.current || !activeStreamRef.current) return
-      audioRef.current.src = playbackSrc(activeStreamRef.current.mount)
+      if (!audioRef.current || !activeStreamRef.current || !isPlayingRef.current) return
+      if (playbackKind(activeStreamRef.current) !== 'live') return
+      audioRef.current.src = liveSrc(activeStreamRef.current.mount)
       audioRef.current.load()
       audioRef.current.play().then(() => {
         retryCountRef.current = 0
@@ -64,7 +81,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         scheduleRetryRef.current()
       })
     }, delay)
-  }, [])
+  }, [cancelRetry])
 
   useEffect(() => {
     scheduleRetryRef.current = scheduleRetry
@@ -77,16 +94,27 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     audioRef.current = audio
 
     audio.onerror = () => {
-      scheduleRetryRef.current()
+      if (playbackKind(activeStreamRef.current) === 'live') {
+        scheduleRetryRef.current()
+      } else {
+        setIsPlaying(false)
+      }
+    }
+
+    audio.onended = () => {
+      cancelRetry()
+      retryCountRef.current = 0
+      setIsPlaying(false)
     }
 
     let stallTimer: ReturnType<typeof setTimeout> | null = null
 
     audio.onwaiting = () => {
+      if (playbackKind(activeStreamRef.current) !== 'live') return
       if (stallTimer) clearTimeout(stallTimer)
       stallTimer = setTimeout(() => {
-        if (audioRef.current && isPlayingRef.current && activeStreamRef.current) {
-          audioRef.current.src = playbackSrc(activeStreamRef.current.mount)
+        if (audioRef.current && isPlayingRef.current && activeStreamRef.current && playbackKind(activeStreamRef.current) === 'live') {
+          audioRef.current.src = liveSrc(activeStreamRef.current.mount)
           audioRef.current.load()
           audioRef.current.play().catch(() => scheduleRetryRef.current())
         }
@@ -99,7 +127,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
 
     return () => {
-      if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
+      cancelRetry()
       if (stallTimer) clearTimeout(stallTimer)
       if (audioRef.current) {
         audioRef.current.pause()
@@ -111,7 +139,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         audioContextRef.current = null
       }
     }
-  }, [])
+  }, [cancelRetry])
 
   useEffect(() => {
     if (audioRef.current) {
@@ -147,35 +175,60 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (activeStreamRef.current?.id === stream.id && isPlayingRef.current) return
 
     retryCountRef.current = 0
-    if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
+    cancelRetry()
 
+    const kind = playbackKind(stream)
+    const sameArchive = kind === 'archive' && activeStreamRef.current?.id === stream.id && audioRef.current.src
     setActiveStream(stream)
-    audioRef.current.src = playbackSrc(stream.mount)
+
+    if (sameArchive) {
+      audioRef.current.play().then(() => {
+        setIsPlaying(true)
+      }).catch(() => {
+        setIsPlaying(false)
+      })
+      return
+    }
+
+    audioRef.current.src = kind === 'live' ? liveSrc(stream.mount) : stream.mount
     audioRef.current.load()
     audioRef.current.play().then(() => {
       setIsPlaying(true)
     }).catch(() => {
       setIsPlaying(false)
     })
-  }, [setupAudioContext])
+  }, [setupAudioContext, cancelRetry])
 
   const togglePlay = useCallback(() => {
     if (!audioRef.current || !activeStreamRef.current) return
     setupAudioContext()
 
     if (isPlayingRef.current) {
+      cancelRetry()
       audioRef.current.pause()
       setIsPlaying(false)
-    } else {
-      audioRef.current.src = playbackSrc(activeStreamRef.current.mount)
-      audioRef.current.load()
+      return
+    }
+
+    const stream = activeStreamRef.current
+    if (playbackKind(stream) === 'archive') {
+      if (audioRef.current.ended) audioRef.current.currentTime = 0
       audioRef.current.play().then(() => {
         setIsPlaying(true)
       }).catch(() => {
         setIsPlaying(false)
       })
+      return
     }
-  }, [setupAudioContext])
+
+    audioRef.current.src = liveSrc(stream.mount)
+    audioRef.current.load()
+    audioRef.current.play().then(() => {
+      setIsPlaying(true)
+    }).catch(() => {
+      setIsPlaying(false)
+    })
+  }, [setupAudioContext, cancelRetry])
 
   const updateVolume = useCallback((val: number) => {
     setVolume(val)

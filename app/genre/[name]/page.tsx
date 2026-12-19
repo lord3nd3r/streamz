@@ -7,6 +7,7 @@ import { escapeIlike } from '@/lib/slug'
 import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
 import { decodeGenreParam, genreDisplayTitle, siteOrigin } from '@/lib/seo'
 import JsonLd from '@/components/JsonLd'
+import { getNavState } from '@/lib/nav'
 import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -47,7 +48,7 @@ export async function generateMetadata({
 export default async function GenrePage({ params }: { params: Promise<{ name: string }> }) {
   const { name } = await params
   const genreName = decodeGenreParam(name)
-  let userEmail: string | undefined
+  const nav = isUiPreview() ? { signedIn: false, isAdmin: false, userEmail: undefined } : await getNavState()
   let liveCount = 0
   let streams: Array<{
     id: string
@@ -65,8 +66,6 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
     liveCount = PREVIEW_STREAMS.filter((stream) => stream.is_live).length
   } else {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    userEmail = user?.email
 
     const [{ data }, { data: liveRows }] = await Promise.all([
       supabase
@@ -119,9 +118,9 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
           ],
         }}
       />
-      <Sidebar active="genres" liveCount={liveCount} />
+      <Sidebar active="genres" liveCount={liveCount} signedIn={nav.signedIn} isAdmin={nav.isAdmin} />
       <div className="main-content">
-        <Topbar userEmail={userEmail} />
+        <Topbar userEmail={nav.userEmail} />
 
         <div className="page">
           <header className="masthead">

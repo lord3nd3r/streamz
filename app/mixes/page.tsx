@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
 import MixesClient from './MixesClient'
+import { getNavState } from '@/lib/nav'
 import type { Metadata } from 'next'
 
 export const revalidate = 0
@@ -33,7 +34,7 @@ export const metadata: Metadata = {
 
 export default async function MixesPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const nav = await getNavState()
 
   const { data: mixes } = await supabase
     .from('published_mixes')
@@ -42,9 +43,9 @@ export default async function MixesPage() {
 
   return (
     <>
-      <Sidebar active="mixes" />
+      <Sidebar active="mixes" signedIn={nav.signedIn} isAdmin={nav.isAdmin} />
       <div className="main-content">
-        <Topbar userEmail={user?.email} />
+        <Topbar userEmail={nav.userEmail} />
 
         <div className="page">
           <header className="masthead">

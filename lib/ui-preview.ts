@@ -20,6 +20,8 @@ export const PREVIEW_STREAMS: PreviewStream[] = [
     genre: 'Breakbeats',
     record_stream: false,
     cover_url: null,
+    broadcast_enabled: true,
+    recording_status: 'idle',
     profiles: { username: 'End3r', avatar_url: null },
   },
   {
@@ -33,6 +35,8 @@ export const PREVIEW_STREAMS: PreviewStream[] = [
     genre: 'Techno',
     record_stream: false,
     cover_url: null,
+    broadcast_enabled: true,
+    recording_status: 'idle',
     profiles: { username: 'Mira', avatar_url: null },
   },
   {
@@ -46,6 +50,8 @@ export const PREVIEW_STREAMS: PreviewStream[] = [
     genre: 'Deep House',
     record_stream: false,
     cover_url: null,
+    broadcast_enabled: true,
+    recording_status: 'idle',
     profiles: { username: 'Sol', avatar_url: null },
   },
 ]

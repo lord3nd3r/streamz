@@ -22,13 +22,23 @@ type StreamView = {
   profiles: { username: string | null; avatar_url: string | null } | null
 }
 
-export default function StreamClient({ stream, userEmail }: { stream: StreamView; userEmail?: string }) {
+export default function StreamClient({
+  stream,
+  userEmail,
+  signedIn = false,
+  isAdmin = false,
+}: {
+  stream: StreamView
+  userEmail?: string
+  signedIn?: boolean
+  isAdmin?: boolean
+}) {
   const [showVisualizer, setShowVisualizer] = useState(false)
   const [showChat, setShowChat] = useState(false)
   const [shareStatus, setShareStatus] = useState<'idle' | 'shortening' | 'copied'>('idle')
   const { activeStream, isPlaying, playStream, togglePlay } = useAudio()
 
-  const playable = { ...stream, mount: livePlaybackUrl(stream.mount) }
+  const playable = { ...stream, mount: livePlaybackUrl(stream.mount), kind: 'live' as const }
 
   const handleShare = async () => {
     setShareStatus('shortening')
@@ -62,7 +72,7 @@ export default function StreamClient({ stream, userEmail }: { stream: StreamView
 
   return (
     <>
-      <Sidebar active="home" liveCount={stream.is_live ? 1 : 0} />
+      <Sidebar active="home" liveCount={stream.is_live ? 1 : 0} signedIn={signedIn} isAdmin={isAdmin} />
       <div className="main-content">
         <Topbar userEmail={userEmail} />
         <div className="page">

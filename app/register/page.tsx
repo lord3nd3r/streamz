@@ -11,6 +11,7 @@ export default function Register() {
   const [username, setUsername] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [checkEmail, setCheckEmail] = useState(false)
   const router = useRouter()
   const supabase = createClient()
 
@@ -18,7 +19,7 @@ export default function Register() {
     e.preventDefault()
     setError(null)
     setLoading(true)
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { username } },
@@ -26,10 +27,32 @@ export default function Register() {
     setLoading(false)
     if (error) {
       setError(error.message)
+    } else if (!data.session) {
+      setCheckEmail(true)
     } else {
       router.push('/dashboard')
       router.refresh()
     }
+  }
+
+  if (checkEmail) {
+    return (
+      <div className="auth-page">
+        <div className="auth-card">
+          <div style={{ marginBottom: '8px' }}>
+            <Link href="/" className="wordmark">Streamz</Link>
+          </div>
+          <h1 className="auth-title">Check your email</h1>
+          <p style={{ color: 'var(--muted)', lineHeight: 1.5 }}>
+            We sent a confirmation link to <strong>{email}</strong>. Open it to finish creating your account, then log in.
+          </p>
+          <p style={{ marginTop: '24px', fontSize: '0.8125rem', color: 'var(--muted)' }}>
+            Already confirmed?{' '}
+            <a href="/login" className="form-link">Log in</a>
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return (

@@ -12,9 +12,10 @@ import { STREAM_GENRES } from '@/lib/slug'
 import {
   createStream,
   deleteStream,
+  disconnectEncoder,
   ensureStreamPassword,
+  setBroadcastEnabled,
   toggleRecording,
-  toggleStream,
   updateGenre,
 } from './actions'
 import type { Metadata } from 'next'
@@ -37,13 +38,18 @@ export default async function Dashboard() {
   const icecastHost = process.env.ICECAST_HOST || 'localhost'
   const icecastPort = process.env.ICECAST_PORT || '8000'
   const stationPasswords: Record<string, string | null> = {}
-  for (const stream of streams || []) {
-    stationPasswords[stream.mount] = stationPassword(stream.mount)
+  let secretsError: string | null = null
+  try {
+    for (const stream of streams || []) {
+      stationPasswords[stream.mount] = stationPassword(stream.mount)
+    }
+  } catch {
+    secretsError = 'Station passwords could not be read. Existing encoder credentials were left unchanged.'
   }
 
   return (
     <>
-      <Sidebar active="dashboard" />
+      <Sidebar active="dashboard" signedIn isAdmin={Boolean(profile?.is_admin)} />
       <div className="main-content">
         <Topbar userEmail={user.email} />
 
@@ -104,22 +110,32 @@ export default async function Dashboard() {
 
                     <ActionForm action={toggleRecording}>
                       <input type="hidden" name="stream_id" value={stream.id} />
-                      <input type="hidden" name="record_stream" value={stream.record_stream.toString()} />
+                      <input type="hidden" name="record_stream" value={String(stream.record_stream)} />
                       <button
                         type="submit"
                         className={`btn-go-live ${stream.record_stream ? 'btn-go-live-on' : 'btn-go-live-off'}`}
                         style={{ padding: '6px 12px', fontSize: '0.8rem', minWidth: '100px' }}
                       >
-                        {stream.record_stream ? 'Recording On' : 'Record Off'}
+                        {stream.recording_status === 'stopping' || (!stream.record_stream && stream.recording_status === 'recording')
+                          ? 'Stopping'
+                          : stream.record_stream ? 'Recording On' : 'Record Off'}
                       </button>
                     </ActionForm>
-                    <ActionForm action={toggleStream}>
+                    <ActionForm action={setBroadcastEnabled}>
                       <input type="hidden" name="stream_id" value={stream.id} />
-                      <input type="hidden" name="is_live" value={stream.is_live.toString()} />
-                      <button type="submit" className={`btn-go-live ${stream.is_live ? 'btn-go-live-on' : 'btn-go-live-off'}`}>
-                        {stream.is_live ? 'Go Offline' : 'Go Live'}
+                      <input type="hidden" name="broadcast_enabled" value={String(stream.broadcast_enabled !== false)} />
+                      <button type="submit" className={`btn-go-live ${stream.broadcast_enabled !== false ? 'btn-go-live-on' : 'btn-go-live-off'}`}>
+                        {stream.broadcast_enabled !== false ? 'Broadcast on' : 'Broadcast off'}
                       </button>
                     </ActionForm>
+                    {stream.is_live && (
+                      <ActionForm action={disconnectEncoder}>
+                        <input type="hidden" name="stream_id" value={stream.id} />
+                        <button type="submit" className="btn-go-live btn-go-live-off">
+                          Disconnect encoder
+                        </button>
+                      </ActionForm>
+                    )}
                     <ActionForm action={deleteStream}>
                       <input type="hidden" name="stream_id" value={stream.id} />
                       <button
@@ -140,6 +156,8 @@ export default async function Dashboard() {
                     avatarUrl={profile?.avatar_url || null}
                   />
                   <div className="creds">
+                    {secretsError && <span style={{ color: '#f0a8a0' }}>{secretsError}</span>}
+                    <span>Status</span><code>{stream.is_live ? 'On Air' : 'Offline'} · {stream.broadcast_enabled === false ? 'Broadcast disabled' : 'Broadcast allowed'}</code>
                     <span>Server</span><code>{icecastHost}:{icecastPort}</code>
                     <span>Mount</span><code>{stream.mount}</code>
                     <span>Username</span><code>source</code>

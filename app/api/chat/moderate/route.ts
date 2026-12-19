@@ -14,13 +14,15 @@ export async function POST(request: Request) {
     stream_id?: string
     action?: ModerateAction
     target_username?: string
+    target_user_id?: string
   }
 
   const streamId = body.stream_id
   const action = body.action
   const targetUsername = body.target_username?.trim()
+  const targetUserId = body.target_user_id?.trim()
 
-  if (!streamId || !action || !targetUsername) {
+  if (!streamId || !action || (!targetUsername && !targetUserId)) {
     return NextResponse.json({ error: 'Missing fields' }, { status: 400 })
   }
 
@@ -48,11 +50,22 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient()
-  const { data: target } = await admin
-    .from('profiles')
-    .select('id, username')
-    .ilike('username', targetUsername)
-    .maybeSingle()
+  let target: { id: string; username: string | null } | null = null
+  if (targetUserId) {
+    const { data } = await admin
+      .from('profiles')
+      .select('id, username')
+      .eq('id', targetUserId)
+      .maybeSingle()
+    target = data
+  } else if (targetUsername) {
+    const { data } = await admin
+      .from('profiles')
+      .select('id, username')
+      .eq('username', targetUsername)
+      .maybeSingle()
+    target = data
+  }
 
   if (!target) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 })

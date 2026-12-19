@@ -5,6 +5,7 @@ import CoverArt from '@/components/CoverArt'
 import Link from 'next/link'
 import { STREAM_GENRES } from '@/lib/slug'
 import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
+import { getNavState } from '@/lib/nav'
 import type { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -44,15 +45,13 @@ function liveByGenre(streams: { genre: string | null }[]) {
 }
 
 export default async function GenresPage() {
-  let userEmail: string | undefined
   let liveStreams: { genre: string | null }[] = []
+  const nav = isUiPreview() ? { signedIn: false, isAdmin: false, userEmail: undefined } : await getNavState()
 
   if (isUiPreview()) {
     liveStreams = PREVIEW_STREAMS.filter((stream) => stream.is_live)
   } else {
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    userEmail = user?.email
     const { data } = await supabase
       .from('live_streams')
       .select('genre')
@@ -62,13 +61,13 @@ export default async function GenresPage() {
 
   const counts = liveByGenre(liveStreams)
   const liveCount = liveStreams.length
-  const genres = STREAM_GENRES.filter((genre) => genre !== 'Other')
+  const genres = STREAM_GENRES.filter((genre) => genre !== 'Other' || (counts.Other || 0) > 0)
 
   return (
     <>
-      <Sidebar active="genres" liveCount={liveCount} />
+      <Sidebar active="genres" liveCount={liveCount} signedIn={nav.signedIn} isAdmin={nav.isAdmin} />
       <div className="main-content">
-        <Topbar userEmail={userEmail} />
+        <Topbar userEmail={nav.userEmail} />
         <div className="page">
           <header className="masthead">
             <div>

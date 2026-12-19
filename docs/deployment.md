@@ -8,6 +8,7 @@ cp .env.local.example .env.local
 npm install
 # apply supabase/migrations/20261219_audit_hardening.sql
 # apply supabase/migrations/20261219_stream_cover_url.sql
+# apply supabase/migrations/20261219_review_fixes.sql
 docker compose up -d icecast sync
 npm run dev
 ```
@@ -55,9 +56,9 @@ Compose defines healthchecks for Next.js, Icecast, and sync.
 
 ## Production Rollout Notes (boston)
 
-1. Apply `supabase/migrations/20261219_audit_hardening.sql`.
+1. Apply `supabase/migrations/20261219_audit_hardening.sql`, `supabase/migrations/20261219_stream_cover_url.sql`, and `supabase/migrations/20261219_review_fixes.sql`.
 2. Set `ICECAST_SOURCE_PASSWORD`, `ICECAST_ADMIN_PASSWORD`, and `ICECAST_AUTH_SECRET`. Keep `ICECAST_ALLOW_LEGACY_SOURCE_PASSWORD=true` for the first cutover.
 3. Do not rotate existing `station-secrets.json` passwords.
-4. Restarting Icecast drops the three live AutoDJ sources. Reconnect them and confirm mounts still authenticate.
+4. Restarting Icecast drops the three live AutoDJ sources. Recreate the Icecast container after the `icecast.xml` dump-file removal so the new config is rendered. Reconnect encoders and confirm mounts still authenticate. Existing dump files on the recordings volume are left in place.
 5. Mount `./recordings` into Next.js at `/data/recordings`.
 6. After streams are stable, issue unique station passwords for any mount still using the global source password, then disable the legacy flag.

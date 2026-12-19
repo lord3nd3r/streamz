@@ -3,6 +3,7 @@ import HomeClient from '@/components/HomeClient'
 import JsonLd from '@/components/JsonLd'
 import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
 import { siteOrigin } from '@/lib/seo'
+import { getNavState } from '@/lib/nav'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -35,13 +36,13 @@ export default async function Page() {
     return (
       <>
         {jsonLd}
-        <HomeClient liveStreams={PREVIEW_STREAMS} />
+        <HomeClient liveStreams={PREVIEW_STREAMS} signedIn={false} isAdmin={false} />
       </>
     )
   }
 
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const nav = await getNavState()
   const { data: liveStreams } = await supabase
     .from('live_streams')
     .select('*, profiles ( username, avatar_url )')
@@ -52,7 +53,12 @@ export default async function Page() {
   return (
     <>
       {jsonLd}
-      <HomeClient liveStreams={liveStreams || []} userEmail={user?.email} />
+      <HomeClient
+        liveStreams={liveStreams || []}
+        userEmail={nav.userEmail}
+        signedIn={nav.signedIn}
+        isAdmin={nav.isAdmin}
+      />
     </>
   )
 }

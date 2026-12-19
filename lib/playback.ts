@@ -1,6 +1,19 @@
+function mountPath(mount: string): string {
+  return mount.startsWith('/') ? mount : `/${mount}`
+}
+
+function icecastPublicBase(): string {
+  return (process.env.NEXT_PUBLIC_ICECAST_URL || '').replace(/\/$/, '')
+}
+
+export function publicSiteOrigin(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
+}
+
+/** Same-origin or Icecast URL used by both the player and Copy MP3. */
 export function livePlaybackUrl(mount: string): string {
-  const path = mount.startsWith('/') ? mount : `/${mount}`
-  const publicBase = process.env.NEXT_PUBLIC_ICECAST_URL?.replace(/\/$/, '')
+  const path = mountPath(mount)
+  const publicBase = icecastPublicBase()
   if (publicBase) return `${publicBase}${path}`
   return path
 }
@@ -9,17 +22,11 @@ export function recordingPlaybackUrl(filename: string): string {
   return `/api/recordings/${encodeURIComponent(filename)}`
 }
 
-export function publicSiteOrigin(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
-}
-
+/** Absolute public URL for sharing. Uses the same origin as livePlaybackUrl. */
 export function publicLiveUrl(mount: string): string {
-  const path = mount.startsWith('/live/')
-    ? mount
-    : `/live/${mount.replace(/^\//, '')}`
+  const playback = livePlaybackUrl(mount)
+  if (/^https?:\/\//i.test(playback)) return playback
   const origin = publicSiteOrigin()
-  if (origin) return `${origin}${path}`
-  const icecast = process.env.NEXT_PUBLIC_ICECAST_URL?.replace(/\/$/, '')
-  if (icecast) return `${icecast}${path}`
-  return path
+  if (origin) return `${origin}${playback.startsWith('/') ? playback : `/${playback}`}`
+  return playback
 }

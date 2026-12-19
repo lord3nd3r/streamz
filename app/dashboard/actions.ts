@@ -1,5 +1,6 @@
 'use server'
 
+import crypto from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { getAuthedProfile } from '@/lib/auth'
 import { isAllowedGenre, slugify, slugifyUsername } from '@/lib/slug'
@@ -10,7 +11,7 @@ import {
   stationPassword,
 } from '@/lib/station-secrets'
 
-export type ActionResult = { error?: string; password?: string }
+export type ActionResult = { error?: string; password?: string; warning?: string }
 
 async function requireDj() {
   const auth = await getAuthedProfile()
@@ -18,12 +19,15 @@ async function requireDj() {
   return auth
 }
 
-export async function toggleStream(formData: FormData): Promise<ActionResult> {
+function missingColumn(message: string | undefined, column: string) {
+  return Boolean(message && message.includes(column))
+}
+
+export async function disconnectEncoder(formData: FormData): Promise<ActionResult> {
   const auth = await requireDj()
   if ('error' in auth) return { error: auth.error }
 
   const streamId = String(formData.get('stream_id') || '')
-  const isLive = formData.get('is_live') === 'true'
   const { data: existing } = await auth.supabase
     .from('live_streams')
     .select('mount')
@@ -31,18 +35,64 @@ export async function toggleStream(formData: FormData): Promise<ActionResult> {
     .eq('dj_id', auth.user.id)
     .maybeSingle()
 
-  if (!existing) return { error: 'Stream not found' }
+  if (!existing?.mount) return { error: 'Stream not found' }
+
+  const result = await disconnectMount(existing.mount)
+  revalidatePath('/')
+  revalidatePath('/dashboard')
+  if (!result.ok) return { error: result.error }
+  return {}
+}
+
+export async function setBroadcastEnabled(formData: FormData): Promise<ActionResult> {
+  const auth = await requireDj()
+  if ('error' in auth) return { error: auth.error }
+
+  const streamId = String(formData.get('stream_id') || '')
+  const enabled = formData.get('broadcast_enabled') === 'true'
+  const { data: existing } = await auth.supabase
+    .from('live_streams')
+    .select('mount, broadcast_enabled')
+    .eq('id', streamId)
+    .eq('dj_id', auth.user.id)
+    .maybeSingle()
+
+  if (!existing) {
+    const fallback = await auth.supabase
+      .from('live_streams')
+      .select('mount')
+      .eq('id', streamId)
+      .eq('dj_id', auth.user.id)
+      .maybeSingle()
+    if (!fallback.data) return { error: 'Stream not found' }
+    if (!enabled && fallback.data.mount) {
+      const result = await disconnectMount(fallback.data.mount)
+      if (!result.ok) return { error: result.error }
+    }
+    return { warning: 'Broadcast permission needs the latest database migration' }
+  }
 
   const { error } = await auth.supabase
     .from('live_streams')
-    .update(isLive ? { is_live: false, listeners_count: 0 } : { is_live: true })
+    .update({ broadcast_enabled: enabled })
     .eq('id', streamId)
     .eq('dj_id', auth.user.id)
 
-  if (error) return { error: 'Could not update stream' }
+  if (error) {
+    if (missingColumn(error.message, 'broadcast_enabled')) {
+      return { error: 'Broadcast permission needs the latest database migration' }
+    }
+    return { error: 'Could not update broadcast permission' }
+  }
 
-  if (isLive && existing.mount) {
-    await disconnectMount(existing.mount)
+  if (!enabled && existing.mount) {
+    const result = await disconnectMount(existing.mount)
+    revalidatePath('/')
+    revalidatePath('/dashboard')
+    if (!result.ok) {
+      return { warning: `Broadcast disabled, but encoder disconnect failed: ${result.error}` }
+    }
+    return {}
   }
 
   revalidatePath('/')
@@ -71,7 +121,11 @@ export async function deleteStream(formData: FormData): Promise<ActionResult> {
   if (error) return { error: 'Could not delete stream' }
 
   if (existing?.mount) {
-    removeStationPassword(existing.mount)
+    try {
+      removeStationPassword(existing.mount)
+    } catch {
+      return { error: 'Station deleted, but the password store could not be updated' }
+    }
     await disconnectMount(existing.mount)
   }
 
@@ -147,13 +201,23 @@ export async function toggleRecording(formData: FormData): Promise<ActionResult>
 
   const streamId = String(formData.get('stream_id') || '')
   const recordStream = formData.get('record_stream') === 'true'
+  const nextValue = !recordStream
   const { error } = await auth.supabase
     .from('live_streams')
-    .update({ record_stream: !recordStream })
+    .update({ record_stream: nextValue })
     .eq('id', streamId)
     .eq('dj_id', auth.user.id)
 
   if (error) return { error: 'Could not update recording setting' }
+
+  if (!nextValue) {
+    await auth.supabase
+      .from('live_streams')
+      .update({ recording_status: 'stopping' })
+      .eq('id', streamId)
+      .eq('dj_id', auth.user.id)
+  }
+
   revalidatePath('/dashboard')
   return {}
 }
@@ -169,20 +233,37 @@ export async function createStream(formData: FormData): Promise<ActionResult> {
 
   const username = slugifyUsername(auth.profile.username)
   const slug = slugify(name) || 'set'
-  const mount = `/live/${username}-${slug}-${Date.now().toString().slice(-6)}`
-  issueStationPassword(mount)
+  const mount = `/live/${username}-${slug}-${crypto.randomBytes(8).toString('hex')}`
 
-  const { error } = await auth.supabase.from('live_streams').insert({
+  const insertPayload = {
     dj_id: auth.user.id,
     name,
     mount,
     genre,
     is_live: false,
-  })
+    broadcast_enabled: true,
+  }
 
-  if (error) {
-    removeStationPassword(mount)
+  let inserted = await auth.supabase.from('live_streams').insert(insertPayload).select('id, mount').maybeSingle()
+  if (inserted.error && missingColumn(inserted.error.message, 'broadcast_enabled')) {
+    inserted = await auth.supabase.from('live_streams').insert({
+      dj_id: auth.user.id,
+      name,
+      mount,
+      genre,
+      is_live: false,
+    }).select('id, mount').maybeSingle()
+  }
+
+  if (inserted.error || !inserted.data) {
     return { error: 'Could not create stream' }
+  }
+
+  try {
+    issueStationPassword(inserted.data.mount)
+  } catch {
+    await auth.supabase.from('live_streams').delete().eq('id', inserted.data.id).eq('dj_id', auth.user.id)
+    return { error: 'Could not store the station password' }
   }
 
   revalidatePath('/')
@@ -204,10 +285,13 @@ export async function ensureStreamPassword(formData: FormData): Promise<ActionRe
 
   if (!existing?.mount) return { error: 'Stream not found' }
 
-  const current = stationPassword(existing.mount)
-  if (current) return { password: current }
-
-  const password = issueStationPassword(existing.mount)
-  revalidatePath('/dashboard')
-  return { password }
+  try {
+    const current = stationPassword(existing.mount)
+    if (current) return { password: current }
+    const password = issueStationPassword(existing.mount)
+    revalidatePath('/dashboard')
+    return { password }
+  } catch {
+    return { error: 'Station password store is unavailable' }
+  }
 }

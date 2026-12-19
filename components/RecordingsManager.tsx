@@ -3,30 +3,39 @@
 import { useState, useEffect } from 'react'
 
 interface Recording {
+  id: string | null
   name: string
   size: string
   modified: string
   url: string
+  status?: string
+  published?: boolean
+  mixId?: string | null
 }
 
 export default function RecordingsManager() {
   const [recordings, setRecordings] = useState<Recording[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     fetch('/api/recordings')
-      .then(res => {
-        if (!res.ok) throw new Error('Failed to load recordings')
-        return res.json()
+      .then(async (res) => {
+        const data = await res.json() as { recordings?: Recording[]; error?: string }
+        if (!res.ok) throw new Error(data.error || 'Failed to load recordings')
+        return data
       })
-      .then((data: { recordings: Recording[] }) => setRecordings(data.recordings || []))
+      .then((data) => {
+        setRecordings(data.recordings || [])
+        setError(null)
+      })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
-  }, [])
+  }, [reloadKey])
 
   const deleteRecording = async (name: string) => {
-    if (!confirm(`Delete ${name}?`)) return
+    if (!confirm(`Delete ${name}? This removes the master file.`)) return
     try {
       const res = await fetch(`/api/recordings/${encodeURIComponent(name)}`, { method: 'DELETE' })
       if (res.ok) {
@@ -40,18 +49,33 @@ export default function RecordingsManager() {
     }
   }
 
-  const publishRecording = async (name: string) => {
+  const publishRecording = async (recording: Recording) => {
     const title = prompt('Enter a title for this Mix:')
     if (!title) return
 
     const res = await fetch('/api/mixes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename: name, title }),
+      body: JSON.stringify({ filename: recording.name, recording_id: recording.id, title }),
     })
     const data = await res.json() as { error?: string }
     if (!res.ok) alert(data.error || 'Could not publish mix')
-    else alert('Mix published successfully. It will now appear in the Archive.')
+    else {
+      alert('Mix published successfully. It will now appear in the Archive.')
+      setReloadKey((value) => value + 1)
+    }
+  }
+
+  const unpublishRecording = async (recording: Recording) => {
+    if (!confirm(`Unpublish ${recording.name}? The master recording will stay in your archive.`)) return
+    const res = await fetch('/api/mixes', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mix_id: recording.mixId, recording_id: recording.id, filename: recording.name }),
+    })
+    const data = await res.json() as { error?: string }
+    if (!res.ok) alert(data.error || 'Could not unpublish mix')
+    else setReloadKey((value) => value + 1)
   }
 
   if (loading) return <p style={{ color: 'var(--muted)', fontSize: '0.875rem' }}>Loading recordings...</p>
@@ -70,16 +94,30 @@ export default function RecordingsManager() {
             <div key={r.name} className="recording-row">
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, color: 'var(--foreground)', fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
-                <div style={{ fontSize: '0.6875rem', color: 'var(--muted)' }}>{r.size} • {r.modified}</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--muted)' }}>
+                  {r.size} • {r.modified} • {r.status === 'recording' ? 'Capturing' : 'Complete'}
+                  {r.published ? ' • Published' : ''}
+                </div>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0 }}>
-                <button
-                  onClick={() => publishRecording(r.name)}
-                  className="btn-go-live btn-go-live-off"
-                  style={{ padding: '6px 12px', fontSize: '0.75rem' }}
-                >
-                  Publish
-                </button>
+                {r.published ? (
+                  <button
+                    onClick={() => unpublishRecording(r)}
+                    className="btn-go-live btn-go-live-off"
+                    style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                  >
+                    Unpublish
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => publishRecording(r)}
+                    className="btn-go-live btn-go-live-off"
+                    style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                    disabled={r.status === 'recording'}
+                  >
+                    Publish
+                  </button>
+                )}
                 <a href={r.url} className="text-btn">Download</a>
                 <button
                   onClick={() => deleteRecording(r.name)}

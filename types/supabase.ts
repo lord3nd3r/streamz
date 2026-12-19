@@ -64,6 +64,8 @@ export type Database = {
           genre: string
           record_stream: boolean
           cover_url: string | null
+          broadcast_enabled: boolean
+          recording_status: 'idle' | 'recording' | 'stopping'
         }
         Insert: {
           id?: string
@@ -76,6 +78,8 @@ export type Database = {
           genre?: string
           record_stream?: boolean
           cover_url?: string | null
+          broadcast_enabled?: boolean
+          recording_status?: 'idle' | 'recording' | 'stopping'
         }
         Update: {
           id?: string
@@ -88,6 +92,8 @@ export type Database = {
           genre?: string
           record_stream?: boolean
           cover_url?: string | null
+          broadcast_enabled?: boolean
+          recording_status?: 'idle' | 'recording' | 'stopping'
         }
         Relationships: [
           {
@@ -180,6 +186,7 @@ export type Database = {
           title: string
           filename: string
           created_at: string
+          recording_id: string | null
         }
         Insert: {
           id?: string
@@ -187,6 +194,7 @@ export type Database = {
           title: string
           filename: string
           created_at?: string
+          recording_id?: string | null
         }
         Update: {
           id?: string
@@ -194,6 +202,7 @@ export type Database = {
           title?: string
           filename?: string
           created_at?: string
+          recording_id?: string | null
         }
         Relationships: [
           {
@@ -212,6 +221,9 @@ export type Database = {
           mount: string
           filename: string
           created_at: string
+          status: 'recording' | 'complete' | 'failed'
+          byte_size: number | null
+          finalized_at: string | null
         }
         Insert: {
           id?: string
@@ -220,6 +232,9 @@ export type Database = {
           mount: string
           filename: string
           created_at?: string
+          status?: 'recording' | 'complete' | 'failed'
+          byte_size?: number | null
+          finalized_at?: string | null
         }
         Update: {
           id?: string
@@ -228,6 +243,9 @@ export type Database = {
           mount?: string
           filename?: string
           created_at?: string
+          status?: 'recording' | 'complete' | 'failed'
+          byte_size?: number | null
+          finalized_at?: string | null
         }
         Relationships: []
       }

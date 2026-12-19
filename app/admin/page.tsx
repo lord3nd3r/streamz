@@ -42,7 +42,7 @@ export default async function AdminPage() {
 
   return (
     <>
-      <Sidebar active="admin" />
+      <Sidebar active="admin" signedIn isAdmin />
       <div className="main-content">
         <Topbar userEmail={user.email} />
 

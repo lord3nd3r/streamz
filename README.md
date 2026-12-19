@@ -73,7 +73,8 @@ DJs can register, manage stream mount points, obtain secure station source crede
 streamz/
 ├── app/
 │   ├── layout.tsx                # Root layout with Space Grotesk / JetBrains Mono & SEO metadata
-│   ├── page.tsx                  # Home page — live streams, hero cards, channel directory
+│   ├── page.tsx                  # Home page — live channels sorted by listener count
+│   ├── genres/page.tsx           # Genre directory
 │   ├── globals.css               # Core CSS design system
 │   ├── login/page.tsx            # Login interface
 │   ├── register/page.tsx         # User & DJ registration

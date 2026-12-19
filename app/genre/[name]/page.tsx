@@ -4,36 +4,66 @@ import Topbar from '@/components/Topbar'
 import CoverArt from '@/components/CoverArt'
 import Link from 'next/link'
 import { escapeIlike } from '@/lib/slug'
+import { isUiPreview, PREVIEW_STREAMS } from '@/lib/ui-preview'
 
 export const dynamic = 'force-dynamic'
 
 export default async function GenrePage({ params }: { params: Promise<{ name: string }> }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
   const { name } = await params
   const genreName = name
+  let userEmail: string | undefined
+  let liveCount = 0
+  let streams: Array<{
+    id: string
+    name: string
+    is_live: boolean
+    listeners_count: number
+    cover_url: string | null
+    profiles: { username: string | null; avatar_url: string | null } | null
+  }> = []
 
-  const { data: streams } = await supabase
-    .from('live_streams')
-    .select('*, profiles(username, avatar_url)')
-    .ilike('genre', escapeIlike(genreName))
-    .order('is_live', { ascending: false })
-    .order('listeners_count', { ascending: false })
+  if (isUiPreview()) {
+    streams = PREVIEW_STREAMS
+      .filter((stream) => stream.is_live && (stream.genre || 'Other').toLowerCase() === genreName.toLowerCase())
+      .sort((a, b) => (b.listeners_count || 0) - (a.listeners_count || 0) || a.name.localeCompare(b.name))
+    liveCount = PREVIEW_STREAMS.filter((stream) => stream.is_live).length
+  } else {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    userEmail = user?.email
+
+    const [{ data }, { data: liveRows }] = await Promise.all([
+      supabase
+        .from('live_streams')
+        .select('*, profiles(username, avatar_url)')
+        .eq('is_live', true)
+        .ilike('genre', escapeIlike(genreName))
+        .order('listeners_count', { ascending: false, nullsFirst: false })
+        .order('name', { ascending: true }),
+      supabase
+        .from('live_streams')
+        .select('id')
+        .eq('is_live', true),
+    ])
+
+    streams = data || []
+    liveCount = liveRows?.length || 0
+  }
 
   const displayTitle = genreName.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-  const liveCount = streams?.filter((stream) => stream.is_live).length || 0
+  const genreLiveCount = streams.length
 
   return (
     <>
-      <Sidebar active="home" liveCount={liveCount} />
+      <Sidebar active="genres" liveCount={liveCount} />
       <div className="main-content">
-        <Topbar userEmail={user?.email} />
+        <Topbar userEmail={userEmail} />
 
         <div className="page">
           <header className="masthead">
             <div>
               <div className="kicker" style={{ marginTop: 0 }}>
-                <Link href="/" style={{ color: 'var(--muted)', textDecoration: 'none', marginRight: '8px' }}>On Air</Link>
+                <Link href="/genres" style={{ color: 'var(--muted)', textDecoration: 'none', marginRight: '8px' }}>Genres</Link>
                 Directory
               </div>
               <h1>{displayTitle}</h1>
@@ -41,13 +71,13 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
             </div>
             <div className="broadcast-stats">
               <div>
-                <strong>{String(liveCount).padStart(2, '0')}</strong>
+                <strong>{String(genreLiveCount).padStart(2, '0')}</strong>
                 Live now
               </div>
             </div>
           </header>
 
-          {streams && streams.length > 0 ? (
+          {streams.length > 0 ? (
             <div className="broadcast-grid" style={{ marginTop: 24 }}>
               {streams.map((stream, index) => (
                 <Link key={stream.id} href={`/stream/${stream.id}`} className="broadcast-card">
@@ -55,14 +85,10 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
                     <CoverArt seed={stream.name} coverUrl={stream.cover_url} avatarUrl={stream.profiles?.avatar_url} sizes="420px" />
                     <span className="broadcast-overlay">
                       <span className="broadcast-tags">
-                        {stream.is_live ? (
-                          <span className="live-mark">
-                            <span className="tally-dot is-live" />
-                            LIVE
-                          </span>
-                        ) : (
-                          <span className="channel-tag">OFFLINE</span>
-                        )}
+                        <span className="live-mark">
+                          <span className="tally-dot is-live" />
+                          LIVE
+                        </span>
                         <span className="channel-tag">{`CH ${String(index + 1).padStart(2, '0')}`}</span>
                       </span>
                     </span>
@@ -71,14 +97,14 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
                     <span className="broadcast-title">{stream.name}</span>
                     <span className="broadcast-dj">DJ {stream.profiles?.username || 'Guest'}</span>
                     <span className="broadcast-meta">
-                      <span>{stream.is_live ? `${stream.listeners_count || 0} listening` : 'Offline'}</span>
+                      <span>{stream.listeners_count || 0} listening</span>
                     </span>
                   </span>
                 </Link>
               ))}
             </div>
           ) : (
-            <div className="empty">No stations in this genre yet.</div>
+            <div className="empty">Nothing is on the air in this genre right now.</div>
           )}
         </div>
       </div>

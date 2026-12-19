@@ -57,7 +57,14 @@ services:
       - ./recordings:/tmp/dumpfiles
     entrypoint: ['/bin/sh', '/render-icecast-config.sh']
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8000/status-json.xsl']
+      test:
+        [
+          'CMD',
+          'perl',
+          '-MHTTP::Tiny',
+          '-e',
+          'HTTP::Tiny->new(timeout => 4)->get(q{http://127.0.0.1:8000/status-json.xsl})->{success} or exit 1',
+        ]
       interval: 30s
       timeout: 5s
       retries: 3

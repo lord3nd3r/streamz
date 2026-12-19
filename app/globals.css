@@ -233,7 +233,7 @@ a { color: inherit; }
 
 .lead {
   margin: 0;
-  max-width: 520px;
+  max-width: 640px;
   color: var(--muted);
   font-size: 15px;
   line-height: 1.55;

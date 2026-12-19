@@ -69,38 +69,21 @@ export default function RecordingsManager() {
           {recordings.map((r) => (
             <div key={r.name} className="recording-row">
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, color: '#fff', fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
+                <div style={{ fontWeight: 600, color: 'var(--foreground)', fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
                 <div style={{ fontSize: '0.6875rem', color: 'var(--muted)' }}>{r.size} • {r.modified}</div>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0 }}>
                 <button
                   onClick={() => publishRecording(r.name)}
-                  style={{
-                    background: 'var(--accent)',
-                    border: 'none',
-                    color: '#fff',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    padding: '4px 12px',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                  }}
+                  className="btn-go-live btn-go-live-off"
+                  style={{ padding: '6px 12px', fontSize: '0.75rem' }}
                 >
                   Publish
                 </button>
-                <a href={r.url} style={{ color: 'var(--accent)', fontSize: '0.8125rem', textDecoration: 'none', fontWeight: 600 }}>Download</a>
+                <a href={r.url} className="text-btn">Download</a>
                 <button
                   onClick={() => deleteRecording(r.name)}
-                  style={{
-                    background: 'transparent',
-                    border: '1px solid rgba(239,68,68,0.3)',
-                    color: '#f87171',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    padding: '4px 12px',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                  }}
+                  className="danger-btn"
                 >
                   Delete
                 </button>

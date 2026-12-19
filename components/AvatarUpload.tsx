@@ -60,7 +60,7 @@ export default function AvatarUpload({ userId, initialUrl }: { userId: string, i
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-      <div style={{ position: 'relative', width: '80px', height: '80px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', background: 'var(--background)' }}>
+      <div style={{ position: 'relative', width: '80px', height: '80px', overflow: 'hidden', border: '1px solid var(--border-color)', background: 'var(--background)' }}>
         {avatarUrl ? (
           <Image src={avatarUrl} alt="Cover Art" fill style={{ objectFit: 'cover' }} />
         ) : (

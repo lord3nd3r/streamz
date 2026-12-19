@@ -17,7 +17,7 @@ DJs can register, manage stream mount points, obtain secure station source crede
 - **IRCv3-Style Live Chat**: Real-time per-stream chat with deterministic nick coloring, `/me` action support, command history, and DJ/Admin moderation (delete message, mod user, ban user).
 - **Recorded Mix Archive**: DJs can record, dump, and publish live sets to a public mix library.
 - **Admin Control Center**: User moderation, site statistics, stream management, and role promotion protected by server-side verification.
-- **Sleek Minimalist Pro Theme**: Custom dark mode design system with theme presets (`dark`, `neon`, `cyber`), border-less chrome, and responsive mobile layout.
+- **Underground Radio Theme**: Matte charcoal studio UI with a signal-red ON AIR accent, plus `dark`, `light`, and `mono` theme presets.
 
 ---
 
@@ -72,7 +72,7 @@ DJs can register, manage stream mount points, obtain secure station source crede
 ```
 streamz/
 ├── app/
-│   ├── layout.tsx                # Root layout with Geist font & SEO metadata
+│   ├── layout.tsx                # Root layout with Space Grotesk / JetBrains Mono & SEO metadata
 │   ├── page.tsx                  # Home page — live streams, hero cards, channel directory
 │   ├── globals.css               # Core CSS design system
 │   ├── login/page.tsx            # Login interface

@@ -21,15 +21,17 @@ export default async function MixesPage() {
       <div className="main-content">
         <Topbar userEmail={user?.email} />
 
-        <div style={{ padding: '40px', maxWidth: '1200px', margin: '0 auto' }}>
-          <h1 style={{ fontSize: '1.7rem', fontWeight: 560, marginBottom: '8px', letterSpacing: '-0.03em' }}>
-            Mix archive
-          </h1>
-          <p style={{ color: 'var(--muted)', fontSize: '1rem', marginBottom: '40px' }}>
-            Recorded sets from the station.
-          </p>
+        <div className="page">
+          <header className="masthead">
+            <div>
+              <h1>Mixes</h1>
+              <p className="lead">Recorded sets from the station archive.</p>
+            </div>
+          </header>
 
-          <MixesClient initialMixes={mixes || []} />
+          <div style={{ marginTop: 28 }}>
+            <MixesClient initialMixes={mixes || []} />
+          </div>
         </div>
       </div>
     </>

@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 
 function LoginForm() {
   const [email, setEmail] = useState('')
@@ -31,10 +32,10 @@ function LoginForm() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-          <span className="wordmark">Streamz</span>
+        <div style={{ marginBottom: '8px' }}>
+          <Link href="/" className="wordmark">Streamz</Link>
         </div>
-        <h1 className="auth-title">Welcome Back</h1>
+        <h1 className="auth-title">Log in</h1>
         {banned && <div className="form-error">This account is banned.</div>}
         {error && <div className="form-error">{error}</div>}
         <form onSubmit={handleSignIn} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
@@ -50,7 +51,7 @@ function LoginForm() {
             {loading ? 'Signing in…' : 'Sign In'}
           </button>
         </form>
-        <p style={{ marginTop: '24px', textAlign: 'center', fontSize: '0.8125rem', color: 'var(--muted)' }}>
+        <p style={{ marginTop: '24px', fontSize: '0.8125rem', color: 'var(--muted)' }}>
           Don&apos;t have an account?{' '}
           <a href="/register" className="form-link">Sign up</a>
         </p>

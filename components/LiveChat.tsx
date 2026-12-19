@@ -367,7 +367,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
       background: 'var(--surface)',
       border: '1px solid var(--border-color)',
       borderRadius: 0, overflow: 'hidden',
-      fontFamily: 'var(--font-geist-mono), "JetBrains Mono", "Fira Code", monospace',
+      fontFamily: 'var(--font-jetbrains), "JetBrains Mono", "Fira Code", monospace',
       position: 'relative',
     }}>
       {/* ── Channel header ── */}
@@ -377,7 +377,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
         background: 'rgba(0,0,0,0.3)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ color: 'var(--accent)', fontWeight: 800, fontSize: '0.8rem' }}>#live</span>
+          <span style={{ color: 'var(--live)', fontWeight: 800, fontSize: '0.8rem' }}>#live</span>
           <span style={{ color: 'var(--muted)', fontSize: '0.7rem' }}>|</span>
           <span style={{ color: 'var(--muted)', fontSize: '0.7rem' }}>{userCount} online</span>
         </div>
@@ -386,7 +386,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
           style={{
             background: 'transparent', border: '1px solid var(--border-color)',
             color: 'var(--muted)', fontSize: '0.65rem', padding: '3px 8px',
-            borderRadius: '4px', cursor: 'pointer', fontWeight: 700,
+            borderRadius: 0, cursor: 'pointer', fontWeight: 700,
             fontFamily: 'inherit',
           }}
         >
@@ -398,9 +398,9 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
       {showHelp && (
         <div style={{
           padding: '12px 16px', borderBottom: '1px solid var(--border-color)',
-          background: 'rgba(59, 123, 245, 0.05)', fontSize: '0.7rem',
+          background: 'var(--surface-raised)', fontSize: '0.7rem',
         }}>
-          <div style={{ color: 'var(--accent)', fontWeight: 800, marginBottom: '8px', letterSpacing: '0.05em' }}>
+          <div style={{ color: 'var(--foreground)', fontWeight: 800, marginBottom: '8px', letterSpacing: '0.05em' }}>
             COMMANDS
           </div>
           {COMMANDS.map(c => (
@@ -469,9 +469,9 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
             position: 'absolute',
             left: Math.min(ctxMenu.x, 200),
             top: ctxMenu.y,
-            background: '#0c1425',
+            background: 'var(--surface-raised)',
             border: '1px solid var(--border-color)',
-            borderRadius: '8px',
+            borderRadius: 0,
             padding: '4px 0',
             minWidth: '160px',
             zIndex: 100,
@@ -534,7 +534,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
           <form onSubmit={sendMessage} style={{ display: 'flex', gap: '0' }}>
             <span style={{
               background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-color)',
-              borderRight: 'none', borderRadius: '6px 0 0 6px',
+              borderRight: 'none', borderRadius: 0,
               padding: '0 10px', display: 'flex', alignItems: 'center',
               color: getNickColor(username), fontSize: '0.75rem', fontWeight: 700,
               fontFamily: 'inherit', whiteSpace: 'nowrap',
@@ -563,8 +563,8 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
               type="submit"
               disabled={sending}
               style={{
-                background: 'var(--accent)', border: 'none',
-                borderRadius: '0 6px 6px 0', padding: '0 14px',
+                background: 'var(--live)', border: 'none',
+                borderRadius: 0, padding: '0 14px',
                 fontSize: '0.7rem', fontWeight: 800, color: '#fff',
                 cursor: sending ? 'wait' : 'pointer', fontFamily: 'inherit',
                 letterSpacing: '0.05em',
@@ -575,7 +575,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
           </form>
         ) : (
           <div style={{ fontSize: '0.75rem', color: 'var(--muted)', textAlign: 'center' }}>
-            <a href="/login" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 700 }}>Log in</a> to chat
+            <a href="/login" style={{ color: 'var(--foreground)', textDecoration: 'none', fontWeight: 700 }}>Log in</a> to chat
           </div>
         )}
       </div>

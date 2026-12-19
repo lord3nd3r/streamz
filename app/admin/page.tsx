@@ -41,13 +41,13 @@ export default async function AdminPage() {
       <div className="main-content">
         <Topbar userEmail={user.email} />
 
-        <div style={{ padding: '40px', maxWidth: '1200px', margin: '0 auto' }}>
-          <h1 style={{ fontSize: '1.7rem', fontWeight: 560, marginBottom: '8px', letterSpacing: '-0.03em' }}>
-            Admin
-          </h1>
-          <p style={{ color: 'var(--muted)', fontSize: '1rem', marginBottom: '40px' }}>
-            Site stats, accounts, and moderation.
-          </p>
+        <div className="page">
+          <header className="masthead">
+            <div>
+              <h1>Admin</h1>
+              <p className="lead">Site stats, accounts, and moderation.</p>
+            </div>
+          </header>
 
           <AdminClient
             initialStats={stats}

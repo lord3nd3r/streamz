@@ -41,11 +41,14 @@ export default async function Dashboard() {
       <div className="main-content">
         <Topbar userEmail={user.email} />
 
-        <div style={{ padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: '28px' }}>
+        <div className="page" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-            Welcome back, {profile?.username || 'DJ'}
-          </h1>
+          <header className="masthead">
+            <div>
+              <h1>Studio</h1>
+              <p className="lead">Welcome back, {profile?.username || 'DJ'}. Manage mounts, covers, and recordings.</p>
+            </div>
+          </header>
 
           <div className="dash-section">
             <div className="dash-section-title">DJ Profile</div>
@@ -116,16 +119,7 @@ export default async function Dashboard() {
                       <button
                         type="submit"
                         title="Delete Stream"
-                        style={{
-                          background: 'rgba(255, 50, 50, 0.1)',
-                          color: '#ff4444',
-                          border: '1px solid rgba(255, 50, 50, 0.3)',
-                          borderRadius: '8px',
-                          padding: '6px 12px',
-                          fontSize: '0.8rem',
-                          cursor: 'pointer',
-                          fontWeight: 600
-                        }}
+                        className="danger-btn"
                       >
                         Delete
                       </button>

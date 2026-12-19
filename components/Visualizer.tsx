@@ -13,7 +13,7 @@ export default function Visualizer() {
   const [presetIndex, setPresetIndex] = useState(0)
   const [presetName, setPresetName] = useState(PRESETS[0].name)
   const [showName, setShowName] = useState(true)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [, setIsFullscreen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const cycleTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -160,7 +160,7 @@ export default function Visualizer() {
         height: '100%',
         cursor: 'pointer',
         overflow: 'hidden',
-        borderRadius: isFullscreen ? '0' : '20px',
+        borderRadius: 0,
         background: '#000',
       }}
     >

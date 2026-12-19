@@ -25,7 +25,7 @@ DJs can register, manage stream mount points, obtain secure station source crede
 
 | Component | Technology | Version |
 |-----------|------------|---------|
-| Framework | Next.js (App Router, Turbopack) | 16.2.4 |
+| Framework | Next.js (App Router, Turbopack) | 16.5.3 |
 | Language | TypeScript | 5.x |
 | UI Library | React | 19.2.4 |
 | Styling | Custom CSS Design System + Tailwind CSS | 4.x |
@@ -88,10 +88,14 @@ streamz/
 │   └── api/
 │       ├── icecast/
 │       │   └── auth/route.ts     # Icecast source authentication webhook
+│       ├── chat/
+│       │   ├── route.ts          # POST — send a chat message
+│       │   └── moderate/route.ts # POST — ban, mod, purge
+│       ├── mixes/route.ts        # POST — publish a mix
 │       └── recordings/
-│           ├── route.ts          # GET — list recordings
+│           ├── route.ts          # GET — list owned recordings
 │           └── [name]/
-│               └── route.ts      # DELETE — remove a recording
+│               └── route.ts      # GET download / DELETE
 ├── components/
 │   ├── Sidebar.tsx               # Left navigation bar
 │   ├── Topbar.tsx                # Auth-aware top header
@@ -112,14 +116,14 @@ streamz/
 │   └── supabase/
 │       ├── client.ts             # Browser Supabase client
 │       └── server.ts             # Async Server Supabase client
-├── public/
-│   └── theme-pro.css             # Minimalist pro dark theme stylesheet
+├── public/                       # Static assets
 ├── scripts/
 │   ├── sync-listeners.js         # Icecast-to-Supabase listener sync daemon
+│   ├── render-icecast-config.sh  # Inject Icecast secrets at container start
 │   └── Dockerfile.sync           # Sync daemon container configuration
+├── supabase/migrations/          # Schema and RLS
 ├── docker-compose.yml            # Container orchestration
-├── docker-entrypoint.sh          # Minimal container entrypoint
-├── icecast.xml                   # Icecast server configuration
+├── icecast.xml                   # Icecast config template (no live secrets)
 ├── Dockerfile                    # Next.js production build
 └── docs/                         # Detailed architecture & API documentation
 ```
@@ -138,6 +142,13 @@ streamz/
 | `ICECAST_INTERNAL_URL` | Server-only | Internal Icecast admin URL (default: `http://icecast:8000`) |
 | `ICECAST_HOST` | Public/Server | Icecast server hostname shown to DJs |
 | `ICECAST_PORT` | Public/Server | Icecast server port (default: `8000`) |
+| `ICECAST_SOURCE_PASSWORD` | Server-only | Global Icecast source password; also used for legacy mounts |
+| `ICECAST_ADMIN_PASSWORD` | Server-only | Icecast admin password used by `killsource` |
+| `ICECAST_AUTH_SECRET` | Server-only | Shared secret required by `/api/icecast/auth` |
+| `ICECAST_ALLOW_LEGACY_SOURCE_PASSWORD` | Server-only | Allow the global source password when a mount has no station secret |
+| `RECORDINGS_DIR` | Server-only | Shared recordings directory |
+| `NEXT_PUBLIC_ICECAST_URL` | Public | Optional direct Icecast origin for playback |
+| `NEXT_PUBLIC_SITE_URL` | Public | Canonical site origin for metadata and MP3 links |
 
 ---
 
@@ -163,18 +174,13 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 ### 3. Database Schema Setup
 
-Execute schema initialization in the Supabase SQL Editor:
-- `profiles` table (username, full_name, avatar_url, role, is_admin, is_banned)
-- `live_streams` table (dj_id, name, mount, genre, is_live, listeners_count, record_stream)
-- `chat_bans` and `chat_mods` tables
-- `published_mixes` table
-- `site_stats` view
+Apply [`supabase/migrations/20261219_audit_hardening.sql`](supabase/migrations/20261219_audit_hardening.sql) in the Supabase SQL editor.
 
 ### 4. Running the Application
 
 ```bash
-# Start Icecast + Postgres infrastructure via Docker
-docker compose up -d
+# Start Icecast + sync
+docker compose up -d icecast sync
 
 # Start Next.js development server
 npm run dev
@@ -188,6 +194,7 @@ npm run dev
 - `npm run build`: Compiles production build.
 - `npm run start`: Starts production server.
 - `npm run lint`: Runs ESLint analysis.
+- `npm test`: Runs unit tests for slug, recordings, and rate-limit helpers.
 
 ---
 

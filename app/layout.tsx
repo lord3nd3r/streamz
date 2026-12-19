@@ -25,11 +25,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Streamz — Live Electronic Music',
     description: 'Tune into live DJ sets, discover new music, and connect with DJs from around the world.',
-    url: 'https://streamz.lol',
+    url: process.env.NEXT_PUBLIC_SITE_URL || 'https://streamz.lol',
     siteName: 'Streamz',
     images: [
       {
-        url: 'https://streamz.lol/art/1.png', // Fallback art for sharing
+        url: `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://streamz.lol').replace(/\/$/, '')}/art/1.png`,
         width: 800,
         height: 600,
       },
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Streamz — Live DJ Streams',
     description: 'Listen to live DJ sets across all electronic genres.',
-    images: ['https://streamz.lol/art/1.png'],
+    images: [`${(process.env.NEXT_PUBLIC_SITE_URL || 'https://streamz.lol').replace(/\/$/, '')}/art/1.png`],
   },
   robots: {
     index: true,

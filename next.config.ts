@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const icecastInternal = process.env.ICECAST_INTERNAL_URL || 'http://127.0.0.1:8000'
+
 const nextConfig: NextConfig = {
   output: 'standalone',
   images: {
@@ -9,6 +11,14 @@ const nextConfig: NextConfig = {
         hostname: '*.supabase.co',
       },
     ],
+  },
+  async rewrites() {
+    return [
+      {
+        source: '/live/:path*',
+        destination: `${icecastInternal}/live/:path*`,
+      },
+    ]
   },
 };
 

@@ -10,6 +10,7 @@ export class MilkDropEngine {
   private pingPong: number = 0
   private quadBuffer: WebGLBuffer | null = null
   private spectrumTexture: WebGLTexture | null = null
+  private blitProgram: WebGLProgram | null = null
   private startTime: number = performance.now() / 1000
   private width: number = 0
   private height: number = 0
@@ -32,6 +33,38 @@ export class MilkDropEngine {
     this.initFramebuffers()
     this.initSpectrumTexture()
     this.compileAllPresets()
+    this.compileBlitProgram()
+  }
+
+  private compileBlitProgram() {
+    const gl = this.gl
+    const vs = this.compileShader(gl.VERTEX_SHADER, `
+      attribute vec2 aPosition;
+      varying vec2 vUv;
+      void main() {
+        vUv = aPosition * 0.5 + 0.5;
+        gl_Position = vec4(aPosition, 0.0, 1.0);
+      }
+    `)
+    const fs = this.compileShader(gl.FRAGMENT_SHADER, `
+      precision mediump float;
+      varying vec2 vUv;
+      uniform sampler2D uTexture;
+      void main() {
+        gl_FragColor = texture2D(uTexture, vUv);
+      }
+    `)
+    if (!vs || !fs) return
+    const program = gl.createProgram()
+    if (!program) return
+    gl.attachShader(program, vs)
+    gl.attachShader(program, fs)
+    gl.linkProgram(program)
+    gl.deleteShader(vs)
+    gl.deleteShader(fs)
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      this.blitProgram = program
+    }
   }
 
   private initQuad() {
@@ -225,11 +258,18 @@ export class MilkDropEngine {
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 
-    // Now render framebuffer to screen
+    // Blit the written framebuffer to the screen with a passthrough shader
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, this.textures[writeIdx])
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    if (this.blitProgram) {
+      gl.useProgram(this.blitProgram)
+      const blitPos = gl.getAttribLocation(this.blitProgram, 'aPosition')
+      gl.enableVertexAttribArray(blitPos)
+      gl.vertexAttribPointer(blitPos, 2, gl.FLOAT, false, 0, 0)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, this.textures[writeIdx])
+      gl.uniform1i(gl.getUniformLocation(this.blitProgram, 'uTexture'), 0)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    }
 
     this.pingPong = writeIdx
   }
@@ -239,6 +279,7 @@ export class MilkDropEngine {
     for (const [, program] of this.programs) {
       gl.deleteProgram(program)
     }
+    if (this.blitProgram) gl.deleteProgram(this.blitProgram)
     for (const fb of this.framebuffers) gl.deleteFramebuffer(fb)
     for (const tex of this.textures) gl.deleteTexture(tex)
     if (this.spectrumTexture) gl.deleteTexture(this.spectrumTexture)

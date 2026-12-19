@@ -3,27 +3,24 @@ import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
 import Image from 'next/image'
 import Link from 'next/link'
+import { escapeIlike } from '@/lib/slug'
+
+export const dynamic = 'force-dynamic'
 
 export default async function GenrePage({ params }: { params: Promise<{ name: string }> }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  
-  // Await the params Promise in Next.js 16+
   const { name } = await params
-  
-  // Decode the URL param (e.g. deep%20house -> deep house)
-  const decodedName = decodeURIComponent(name)
-  
-  // Fetch all streams matching this genre (case-insensitive)
+  const genreName = name
+
   const { data: streams } = await supabase
     .from('live_streams')
     .select('*, profiles(username)')
-    .ilike('genre', decodedName)
-    .order('is_live', { ascending: false }) // Live streams first
-    .order('listeners_count', { ascending: false }) // Most listeners next
+    .ilike('genre', escapeIlike(genreName))
+    .order('is_live', { ascending: false })
+    .order('listeners_count', { ascending: false })
 
-  // Capitalize for display title
-  const displayTitle = decodedName.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+  const displayTitle = genreName.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 
   return (
     <>
@@ -37,7 +34,7 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
               <Link href="/" style={{ color: 'var(--muted)', textDecoration: 'none', marginRight: '8px' }}>Home</Link>
               {displayTitle}
             </div>
-            
+
             {streams && streams.length > 0 ? (
               <div className="station-list">
                 {streams.map((stream) => (
@@ -66,7 +63,6 @@ export default async function GenrePage({ params }: { params: Promise<{ name: st
               <div className="empty">No stations in this genre yet.</div>
             )}
           </section>
-
         </div>
       </div>
     </>

@@ -1,5 +1,12 @@
 import { NextResponse } from 'next/server'
-import { createAdminClient, normalizeMount, passwordMatches, ensureStationPassword } from '@/lib/station-secrets'
+import {
+  createAdminClient,
+  normalizeMount,
+  passwordMatches,
+  stationPassword,
+  legacyPasswordAllowed,
+  webhookSecretMatches,
+} from '@/lib/station-secrets'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,13 +18,23 @@ function verdict(allowed: boolean, message: string) {
   return response
 }
 
-export async function POST(request: Request) {
-  const params = new URLSearchParams(await request.text())
+function readSecret(request: Request, params: URLSearchParams): string | null {
+  const header = request.headers.get('x-icecast-auth-secret')
+  if (header) return header
+  const url = new URL(request.url)
+  return url.searchParams.get('secret') || params.get('secret')
+}
+
+async function handleAuth(request: Request, params: URLSearchParams) {
+  if (!webhookSecretMatches(readSecret(request, params))) {
+    return verdict(false, 'bad webhook secret')
+  }
+
   const action = params.get('action') || 'stream_auth'
   if (action !== 'stream_auth') return verdict(true, 'ignored')
 
   const mount = normalizeMount(params.get('mount') || '')
-  const pass = params.get('pass') || ''
+  const pass = params.get('pass') || params.get('password') || ''
   if (!mount) return verdict(false, 'missing mount')
 
   try {
@@ -38,10 +55,24 @@ export async function POST(request: Request) {
 
     if (profile?.is_banned) return verdict(false, 'banned')
 
-    ensureStationPassword(mount)
-    if (!passwordMatches(mount, pass)) return verdict(false, 'bad password')
-    return verdict(true, 'ok')
+    if (passwordMatches(mount, pass)) return verdict(true, 'ok')
+
+    if (!stationPassword(mount) && legacyPasswordAllowed(pass)) {
+      return verdict(true, 'legacy source password')
+    }
+
+    return verdict(false, 'bad password')
   } catch {
     return verdict(false, 'auth unavailable')
   }
+}
+
+export async function POST(request: Request) {
+  const params = new URLSearchParams(await request.text())
+  return handleAuth(request, params)
+}
+
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams
+  return handleAuth(request, params)
 }

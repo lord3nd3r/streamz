@@ -2,8 +2,14 @@
 
 import { useAudio } from '@/context/AudioContext'
 import Image from 'next/image'
+import { recordingPlaybackUrl } from '@/lib/playback'
+import type { PublishedMix } from '@/types/supabase'
 
-export default function MixesClient({ initialMixes }: { initialMixes: any[] }) {
+type MixView = PublishedMix & {
+  profiles: { username: string | null; avatar_url: string | null } | null
+}
+
+export default function MixesClient({ initialMixes }: { initialMixes: MixView[] }) {
   const { activeStream, isPlaying, playStream, togglePlay } = useAudio()
 
   if (initialMixes.length === 0) {
@@ -17,11 +23,10 @@ export default function MixesClient({ initialMixes }: { initialMixes: any[] }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '24px' }}>
       {initialMixes.map((mix) => {
-        // Construct a pseudo-stream object for the AudioContext
         const pseudoStream = {
           id: mix.id,
           name: mix.title,
-          mount: `/recordings/${mix.filename}`,
+          mount: recordingPlaybackUrl(mix.filename),
           profiles: mix.profiles
         }
 
@@ -34,18 +39,18 @@ export default function MixesClient({ initialMixes }: { initialMixes: any[] }) {
               style={{ position: 'relative', width: '80px', height: '80px', flexShrink: 0, cursor: 'pointer' }}
               onClick={() => activeStream?.id === mix.id ? togglePlay() : playStream(pseudoStream)}
             >
-              <Image 
+              <Image
                 src={mix.profiles?.avatar_url || `/art/${(Math.abs(mix.title.charCodeAt(0) % 4) + 1)}.png`}
                 alt="Mix Cover"
                 fill
                 style={{ borderRadius: '12px', objectFit: 'cover' }}
               />
-              <div style={{ 
-                position: 'absolute', 
-                inset: 0, 
-                background: 'rgba(0,0,0,0.4)', 
-                display: 'flex', 
-                alignItems: 'center', 
+              <div style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'rgba(0,0,0,0.4)',
+                display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: '12px',
                 opacity: isThisPlaying ? 1 : 0,

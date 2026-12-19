@@ -1,16 +1,15 @@
 import { createClient } from '@/lib/supabase/server'
 import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
-import Image from 'next/image'
 import MixesClient from './MixesClient'
 
 export const revalidate = 0
+export const dynamic = 'force-dynamic'
 
 export default async function MixesPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  // Fetch all published mixes with the DJ profile
   const { data: mixes } = await supabase
     .from('published_mixes')
     .select('*, profiles(username, avatar_url)')

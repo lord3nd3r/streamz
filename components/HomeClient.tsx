@@ -3,10 +3,17 @@
 import { useAudio } from '@/context/AudioContext'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import Sidebar from '@/components/Sidebar'
 import Topbar from '@/components/Topbar'
+import { livePlaybackUrl, publicLiveUrl } from '@/lib/playback'
+import { STREAM_GENRES } from '@/lib/slug'
+import type { LiveStream } from '@/types/supabase'
 
-const GENRES = ['Progressive', 'Deep House', 'Techno', 'Trance', 'Breakbeats', 'Drum & Bass', 'Dubstep', 'Hardstyle']
+type HomeStream = LiveStream & {
+  profiles: { username: string | null; avatar_url: string | null } | null
+}
 
 function PlayIcon({ playing }: { playing: boolean }) {
   if (playing) {
@@ -15,21 +22,27 @@ function PlayIcon({ playing }: { playing: boolean }) {
   return <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
 }
 
-export default function Home({ liveStreams: initialLiveStreams, userEmail }: { liveStreams: any[], userEmail?: string }) {
+export default function Home({ liveStreams: initialLiveStreams, userEmail }: { liveStreams: HomeStream[], userEmail?: string }) {
   const { activeStream, isPlaying, playStream, togglePlay } = useAudio()
+  const router = useRouter()
 
-  const handlePlayClick = (e: React.MouseEvent, stream: any) => {
+  useEffect(() => {
+    const timer = setInterval(() => router.refresh(), 15000)
+    return () => clearInterval(timer)
+  }, [router])
+
+  const handlePlayClick = (e: React.MouseEvent, stream: HomeStream) => {
     e.preventDefault()
     e.stopPropagation()
+    const playable = { ...stream, mount: livePlaybackUrl(stream.mount) }
     if (activeStream?.id === stream.id) togglePlay()
-    else playStream(stream)
+    else playStream(playable)
   }
 
-  const copyMount = (e: React.MouseEvent<HTMLButtonElement>, stream: any) => {
+  const copyMount = (e: React.MouseEvent<HTMLButtonElement>, stream: HomeStream) => {
     e.preventDefault()
     e.stopPropagation()
-    const mount = stream.mount.startsWith('/live/') ? stream.mount.substring(6) : stream.mount.replace(/^\//, '')
-    navigator.clipboard.writeText(`https://streamz.lol/live/${mount}`)
+    navigator.clipboard.writeText(publicLiveUrl(stream.mount))
     const btn = e.currentTarget
     const original = btn.innerText
     btn.innerText = 'Copied'
@@ -38,7 +51,7 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
 
   const groups = initialLiveStreams?.length
     ? Object.entries(
-        initialLiveStreams.reduce((acc: Record<string, any[]>, stream: any) => {
+        initialLiveStreams.reduce((acc: Record<string, HomeStream[]>, stream) => {
           const genre = stream.genre || 'Other'
           if (!acc[genre]) acc[genre] = []
           acc[genre].push(stream)
@@ -105,7 +118,7 @@ export default function Home({ liveStreams: initialLiveStreams, userEmail }: { l
           <section>
             <div className="kicker">Genres</div>
             <div className="genre-grid">
-              {GENRES.map((g, i) => (
+              {STREAM_GENRES.filter((g) => g !== 'Other').map((g, i) => (
                 <Link key={g} href={`/genre/${encodeURIComponent(g)}`} className="genre-tile">
                   <Image src={`/art/${(i % 4) + 1}.png`} alt="" width={320} height={180} />
                   <span>{g}</span>

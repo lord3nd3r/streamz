@@ -2,20 +2,31 @@
 
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react'
 
+export type PlayableStream = {
+  id: string
+  name: string
+  mount: string
+  profiles?: { username: string | null; avatar_url: string | null } | null
+}
+
 interface AudioContextType {
-  activeStream: any | null
+  activeStream: PlayableStream | null
   isPlaying: boolean
   volume: number
   analyser: AnalyserNode | null
-  playStream: (stream: any) => void
+  playStream: (stream: PlayableStream) => void
   togglePlay: () => void
   updateVolume: (val: number) => void
 }
 
-const AudioContext = createContext<AudioContextType | undefined>(undefined)
+const AudioCtx = createContext<AudioContextType | undefined>(undefined)
+
+function playbackSrc(mount: string) {
+  return `${mount}${mount.includes('?') ? '&' : '?'}t=${Date.now()}`
+}
 
 export function AudioProvider({ children }: { children: React.ReactNode }) {
-  const [activeStream, setActiveStream] = useState<any | null>(null)
+  const [activeStream, setActiveStream] = useState<PlayableStream | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [volume, setVolume] = useState(0.8)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -23,68 +34,60 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const audioContextRef = useRef<AudioContext | null>(null)
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null)
 
-  // ── Use refs to avoid stale closures in long-lived callbacks ──
   const activeStreamRef = useRef(activeStream)
   const isPlayingRef = useRef(isPlaying)
   const retryCountRef = useRef(0)
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scheduleRetryRef = useRef<() => void>(() => {})
 
   useEffect(() => { activeStreamRef.current = activeStream }, [activeStream])
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
 
-  // Initialize audio object on client
+  const scheduleRetry = useCallback(() => {
+    const stream = activeStreamRef.current
+    const playing = isPlayingRef.current
+    if (!stream || !playing) return
+
+    retryCountRef.current++
+    const attempt = retryCountRef.current
+    const delay = Math.min(1000 * Math.pow(2, attempt - 1), 15000)
+
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
+    retryTimerRef.current = setTimeout(() => {
+      if (!audioRef.current || !activeStreamRef.current) return
+      audioRef.current.src = playbackSrc(activeStreamRef.current.mount)
+      audioRef.current.load()
+      audioRef.current.play().then(() => {
+        retryCountRef.current = 0
+      }).catch(() => {
+        scheduleRetryRef.current()
+      })
+    }, delay)
+  }, [])
+
+  useEffect(() => {
+    scheduleRetryRef.current = scheduleRetry
+  }, [scheduleRetry])
+
   useEffect(() => {
     const audio = new Audio()
     audio.crossOrigin = 'anonymous'
-    // Prevent the browser from aggressively releasing the connection
     audio.preload = 'auto'
     audioRef.current = audio
 
-    // ── Robust error recovery using refs (never stale) ──
     audio.onerror = () => {
-      const stream = activeStreamRef.current
-      const playing = isPlayingRef.current
-      if (!stream || !playing) return
-
-      retryCountRef.current++
-      const attempt = retryCountRef.current
-      // Exponential backoff: 1s, 2s, 4s, 8s, capped at 15s
-      const delay = Math.min(1000 * Math.pow(2, attempt - 1), 15000)
-
-      console.warn(`[AudioPlayer] Stream error (attempt ${attempt}), retrying in ${delay / 1000}s...`)
-
-      if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
-      retryTimerRef.current = setTimeout(() => {
-        if (!audioRef.current || !activeStreamRef.current) return
-        // Bust any caches / force reconnect with a fresh timestamp
-        audioRef.current.src = `${activeStreamRef.current.mount}?t=${Date.now()}`
-        audioRef.current.load()
-        audioRef.current.play().then(() => {
-          console.log('[AudioPlayer] Recovered successfully.')
-          retryCountRef.current = 0
-        }).catch(err => {
-          console.error('[AudioPlayer] Recovery play failed:', err)
-        })
-      }, delay)
+      scheduleRetryRef.current()
     }
 
-    // Reset retry counter on successful playback
-    audio.onplaying = () => {
-      retryCountRef.current = 0
-    }
-
-    // ── Handle browser-level stalls (buffering that never resolves) ──
     let stallTimer: ReturnType<typeof setTimeout> | null = null
 
     audio.onwaiting = () => {
-      // If we're stuck buffering for 20 seconds, treat it as an error
       if (stallTimer) clearTimeout(stallTimer)
       stallTimer = setTimeout(() => {
         if (audioRef.current && isPlayingRef.current && activeStreamRef.current) {
-          console.warn('[AudioPlayer] Stall detected (20s buffering), forcing reconnect...')
-          audioRef.current.src = `${activeStreamRef.current.mount}?t=${Date.now()}`
+          audioRef.current.src = playbackSrc(activeStreamRef.current.mount)
           audioRef.current.load()
-          audioRef.current.play().catch(() => {})
+          audioRef.current.play().catch(() => scheduleRetryRef.current())
         }
       }, 20000)
     }
@@ -101,6 +104,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         audioRef.current.pause()
         audioRef.current.src = ''
       }
+      sourceRef.current?.disconnect()
+      if (audioContextRef.current) {
+        void audioContextRef.current.close()
+        audioContextRef.current = null
+      }
     }
   }, [])
 
@@ -112,43 +120,40 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const setupAudioContext = useCallback(() => {
     if (!audioContextRef.current && audioRef.current) {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
-      const ctx = new AudioCtx()
+      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      const ctx = new Ctor()
       const ans = ctx.createAnalyser()
       ans.fftSize = 256
-      
+
       const source = ctx.createMediaElementSource(audioRef.current)
       source.connect(ans)
       ans.connect(ctx.destination)
-      
+
       audioContextRef.current = ctx
       sourceRef.current = source
       setAnalyser(ans)
     }
-    
+
     if (audioContextRef.current?.state === 'suspended') {
-      audioContextRef.current.resume()
+      void audioContextRef.current.resume()
     }
   }, [])
 
-  const playStream = useCallback((stream: any) => {
+  const playStream = useCallback((stream: PlayableStream) => {
     if (!audioRef.current) return
     setupAudioContext()
 
-    // If it's the same stream and already playing, do nothing
     if (activeStreamRef.current?.id === stream.id && isPlayingRef.current) return
 
-    // Reset retry state for new stream
     retryCountRef.current = 0
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
 
     setActiveStream(stream)
-    audioRef.current.src = `${stream.mount}?t=${Date.now()}`
+    audioRef.current.src = playbackSrc(stream.mount)
     audioRef.current.load()
     audioRef.current.play().then(() => {
       setIsPlaying(true)
-    }).catch(err => {
-      console.error('Playback failed:', err)
+    }).catch(() => {
       setIsPlaying(false)
     })
   }, [setupAudioContext])
@@ -161,13 +166,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       audioRef.current.pause()
       setIsPlaying(false)
     } else {
-      // On resume after pause, reconnect to get the live position
-      audioRef.current.src = `${activeStreamRef.current.mount}?t=${Date.now()}`
+      audioRef.current.src = playbackSrc(activeStreamRef.current.mount)
       audioRef.current.load()
       audioRef.current.play().then(() => {
         setIsPlaying(true)
-      }).catch(err => {
-        console.error('Resume failed:', err)
+      }).catch(() => {
+        setIsPlaying(false)
       })
     }
   }, [setupAudioContext])
@@ -177,14 +181,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <AudioContext.Provider value={{ activeStream, isPlaying, volume, analyser, playStream, togglePlay, updateVolume }}>
+    <AudioCtx.Provider value={{ activeStream, isPlaying, volume, analyser, playStream, togglePlay, updateVolume }}>
       {children}
-    </AudioContext.Provider>
+    </AudioCtx.Provider>
   )
 }
 
 export function useAudio() {
-  const context = useContext(AudioContext)
+  const context = useContext(AudioCtx)
   if (context === undefined) {
     throw new Error('useAudio must be used within an AudioProvider')
   }

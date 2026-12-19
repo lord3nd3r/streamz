@@ -28,7 +28,7 @@ export default function GlobalPlayer() {
           />
         </div>
         <div style={{ minWidth: 0 }}>
-          <Link href={`/stream/${activeStream.id}`}>{activeStream.name}</Link>
+          <Link href={activeStream.mount.startsWith('/api/recordings/') ? '/mixes' : `/stream/${activeStream.id}`}>{activeStream.name}</Link>
           <div className="station-meta">DJ {activeStream.profiles?.username || 'Guest'}</div>
         </div>
       </div>

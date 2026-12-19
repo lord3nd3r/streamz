@@ -2,25 +2,41 @@
 
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
-import { useState, useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+
+const THEMES = ['dark', 'neon', 'cyber'] as const
+
+function subscribe(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange)
+  window.addEventListener('streamz-theme', onStoreChange)
+  return () => {
+    window.removeEventListener('storage', onStoreChange)
+    window.removeEventListener('streamz-theme', onStoreChange)
+  }
+}
+
+function getTheme() {
+  return localStorage.getItem('streamz-theme') || 'dark'
+}
+
+function getServerTheme() {
+  return 'dark'
+}
 
 export default function Topbar({ userEmail }: { userEmail?: string }) {
   const router = useRouter()
   const supabase = createClient()
-  const [theme, setTheme] = useState('dark')
+  const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme)
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('streamz-theme') || 'dark'
-    setTheme(savedTheme)
-    document.documentElement.setAttribute('data-theme', savedTheme)
-  }, [])
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
 
   const toggleTheme = () => {
-    const themes = ['dark', 'neon', 'cyber']
-    const nextTheme = themes[(themes.indexOf(theme) + 1) % themes.length]
-    setTheme(nextTheme)
-    document.documentElement.setAttribute('data-theme', nextTheme)
+    const nextTheme = THEMES[(THEMES.indexOf(theme as typeof THEMES[number]) + 1) % THEMES.length]
     localStorage.setItem('streamz-theme', nextTheme)
+    document.documentElement.setAttribute('data-theme', nextTheme)
+    window.dispatchEvent(new Event('streamz-theme'))
   }
 
   const handleSignOut = async () => {

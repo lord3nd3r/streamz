@@ -1,17 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { createClient } from '@/lib/supabase/client'
 import Image from 'next/image'
+
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+const MAX_BYTES = 2 * 1024 * 1024
 
 export default function AvatarUpload({ userId, initialUrl }: { userId: string, initialUrl: string | null }) {
   const [uploading, setUploading] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialUrl)
-  
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+  const supabase = createClient()
 
   const uploadAvatar = async (event: React.ChangeEvent<HTMLInputElement>) => {
     try {
@@ -22,8 +21,15 @@ export default function AvatarUpload({ userId, initialUrl }: { userId: string, i
       }
 
       const file = event.target.files[0]
-      const fileExt = file.name.split('.').pop()
-      const filePath = `${userId}-${Math.random()}.${fileExt}`
+      if (!ALLOWED_TYPES.has(file.type)) {
+        throw new Error('Use a JPEG, PNG, WebP, or GIF image.')
+      }
+      if (file.size > MAX_BYTES) {
+        throw new Error('Image must be 2 MB or smaller.')
+      }
+
+      const fileExt = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+      const filePath = `${userId}/${crypto.randomUUID()}.${fileExt}`
 
       const { error: uploadError } = await supabase.storage
         .from('covers')
@@ -33,10 +39,8 @@ export default function AvatarUpload({ userId, initialUrl }: { userId: string, i
         throw uploadError
       }
 
-      // Get public URL
       const { data: { publicUrl } } = supabase.storage.from('covers').getPublicUrl(filePath)
 
-      // Update profile
       const { error: updateError } = await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', userId)
 
       if (updateError) {
@@ -44,10 +48,11 @@ export default function AvatarUpload({ userId, initialUrl }: { userId: string, i
       }
 
       setAvatarUrl(publicUrl)
-      alert('Cover art updated successfully!')
+      alert('Cover art updated successfully.')
       window.location.reload()
-    } catch (error: any) {
-      alert('Error uploading avatar: ' + error.message)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Upload failed'
+      alert('Error uploading avatar: ' + message)
     } finally {
       setUploading(false)
     }
@@ -67,7 +72,7 @@ export default function AvatarUpload({ userId, initialUrl }: { userId: string, i
           {uploading ? 'Uploading...' : 'Upload Cover Art'}
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp,image/gif"
             onChange={uploadAvatar}
             disabled={uploading}
             style={{ display: 'none' }}

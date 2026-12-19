@@ -1,194 +1,63 @@
 # API Reference
 
-All API routes are under `/api/` and require **authentication** via Supabase session cookies.
-
----
+Cookie-authenticated routes require a Supabase session. Banned accounts receive `403`.
 
 ## Recordings
 
-### List Recordings
+### List recordings
 
 ```
 GET /api/recordings
 ```
 
-Returns all `.mp3` files in the `recordings/` directory.
+Returns `.mp3` files owned by the signed-in DJ (or every file for an admin). Download URLs point at `/api/recordings/:name`.
 
-**Authentication:** Required
-
-**Response `200`:**
-
-```json
-{
-  "recordings": [
-    {
-      "name": "2026-04-25_20-30-00.mp3",
-      "size": "45.2 MB",
-      "modified": "2026-04-25",
-      "url": "/recordings/2026-04-25_20-30-00.mp3"
-    }
-  ]
-}
-```
-
-**Response `200` (empty):**
-
-```json
-{
-  "recordings": []
-}
-```
-
-**Response `401`:**
-
-```json
-{
-  "error": "Unauthorized"
-}
-```
-
-**Source:** [`app/api/recordings/route.ts`](../app/api/recordings/route.ts)
-
----
-
-### Delete Recording
+### Download or delete a recording
 
 ```
+GET /api/recordings/:name
 DELETE /api/recordings/:name
 ```
 
-Deletes a specific `.mp3` recording file.
+`GET` streams the file when it is a published mix, or when the caller owns it. `DELETE` requires ownership or admin. Filenames are constrained with `path.basename()` and a `.mp3` suffix.
 
-**Authentication:** Required
-
-**Parameters:**
-
-| Parameter | Location | Type | Description |
-|-----------|----------|------|-------------|
-| `name` | URL path | `string` | Filename of the recording (must end in `.mp3`) |
-
-**Security:**
-- Filename is sanitized with `path.basename()` to prevent directory traversal
-- Only `.mp3` files can be deleted
-
-**Response `200`:**
-
-```json
-{
-  "success": true
-}
-```
-
-**Response `400`:**
-
-```json
-{
-  "error": "Invalid file type"
-}
-```
-
-**Response `401`:**
-
-```json
-{
-  "error": "Unauthorized"
-}
-```
-
-**Response `404`:**
-
-```json
-{
-  "error": "File not found"
-}
-```
-
-**Source:** [`app/api/recordings/[name]/route.ts`](../app/api/recordings/[name]/route.ts)
-
----
-
-## Icecast Authentication
-
-### Source Authentication Endpoint
+## Chat
 
 ```
-GET /api/icecast/auth
-POST /api/icecast/auth
+POST /api/chat
+POST /api/chat/moderate
 ```
 
-Authenticates Icecast DJ source connections for dynamic mount points using station-specific passwords or global fallback credentials.
+`POST /api/chat` validates the session, ban state, stream id, and rate limit, then inserts a message with the server-side username and `user_id`.
 
-**Authentication:** Handled via URL parameters / form data from Icecast source auth webhooks.
+`POST /api/chat/moderate` accepts `{ stream_id, action, target_username }` where `action` is `ban`, `mod`, `demod`, or `purge`. Mods may purge. Only the stream DJ or an admin may ban or assign mods.
 
-**Parameters:**
-
-| Parameter | Location | Type | Description |
-|-----------|----------|------|-------------|
-| `action` | Query / Body | `string` | Icecast webhook action (e.g. `stream_auth`) |
-| `mount` | Query / Body | `string` | Stream mount point (e.g. `/live/djname-stream`) |
-| `pass` / `password` | Query / Body | `string` | Source password provided by DJ encoder |
-| `user` | Query / Body | `string` | Optional username provided by DJ encoder |
-
-**Response `200`:**
+## Mixes
 
 ```
-icecast-auth-user: 1
-```
-(HTTP header `icecast-auth-user: 1` grants access to stream on the requested mount)
-
-**Response `401` / `403`:**
-
-```json
-{
-  "error": "Forbidden"
-}
+POST /api/mixes
 ```
 
-**Source:** [`app/api/icecast/auth/route.ts`](../app/api/icecast/auth/route.ts) | [`lib/station-secrets.ts`](../lib/station-secrets.ts)
+Publishes a recording the caller owns. Body: `{ filename, title }`.
 
----
+## Icecast authentication
 
-## Server Actions
+```
+GET|POST /api/icecast/auth
+```
 
-Server actions are defined inline in `app/dashboard/page.tsx` and invoked via HTML form submissions.
+Icecast URL auth webhook. Requires `ICECAST_AUTH_SECRET` as `?secret=` or `x-icecast-auth-secret`. Checks that the mount exists, the DJ is not banned, and the source password matches the per-station secret. If the mount has no station secret yet, `ICECAST_ALLOW_LEGACY_SOURCE_PASSWORD=true` allows `ICECAST_SOURCE_PASSWORD`.
 
-### `createStream`
+The handler always returns HTTP 200 with `icecast-auth-user: 1` or `0`. It does not create station secrets.
 
-Creates a new live stream mount point and issues a unique station password.
+## Server actions
 
-**Trigger:** Form submission in the "Start New Stream" section
+Dashboard actions live in `app/dashboard/actions.ts` and return `{ error?: string }`.
 
-**Form fields:**
+- `createStream` — issues a station password and inserts `is_live: false`
+- `toggleStream` — flips `is_live`; going offline calls `disconnectMount()`
+- `deleteStream` — deletes the row, removes the station password, disconnects Icecast
+- `updateGenre` / `toggleRecording` — owner-scoped updates
+- `ensureStreamPassword` — issues a password for a legacy mount that does not have one
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | `text` | Stream name (required) |
-
-**Behavior:**
-1. Authenticates the user
-2. Looks up the user's username from `profiles`
-3. Generates a mount path: `/live/{username}-{slug}-{timestamp}`
-4. Issues and securely stores a unique station password via `ensureStationPassword()`
-5. Inserts a row into `live_streams` with `is_live: true`
-6. Revalidates `/` and `/dashboard`
-
----
-
-### `toggleStream`
-
-Toggles a stream between live and offline.
-
-**Trigger:** Form submission on the "Go Live" / "Go Offline" button
-
-**Form fields:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `stream_id` | `hidden` | UUID of the stream |
-| `is_live` | `hidden` | Current live status as string (`"true"` or `"false"`) |
-
-**Behavior:**
-1. Authenticates the user
-2. Flips `is_live` for the matching stream (scoped to the current user's `dj_id`)
-3. Disconnects any active Icecast source if going offline via `disconnectMount()`
-4. Revalidates `/` and `/dashboard`
+Admin actions live in `app/admin/actions.ts`, re-check `is_admin`, write through the service-role client, and refuse self-demote, self-ban, and last-admin removal.

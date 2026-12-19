@@ -18,6 +18,12 @@ export default function Visualizer() {
   const cycleTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
+  const flashName = useCallback(() => {
+    setShowName(true)
+    if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current)
+    fadeTimerRef.current = setTimeout(() => setShowName(false), 3000)
+  }, [])
+
   // Initialize engine
   useEffect(() => {
     if (!canvasRef.current) return
@@ -51,13 +57,7 @@ export default function Visualizer() {
       })
     }, 20000)
     return () => clearInterval(cycleTimerRef.current)
-  }, [])
-
-  const flashName = useCallback(() => {
-    setShowName(true)
-    if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current)
-    fadeTimerRef.current = setTimeout(() => setShowName(false), 3000)
-  }, [])
+  }, [flashName])
 
   // Render loop
   useEffect(() => {
@@ -147,7 +147,7 @@ export default function Visualizer() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [presetIndex])
+  })
 
   return (
     <div

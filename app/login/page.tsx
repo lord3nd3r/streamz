@@ -1,19 +1,16 @@
 'use client'
 
 import { createClient } from '@/lib/supabase/client'
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 
-export default function Login() {
+function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [banned, setBanned] = useState(false)
-
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('banned') === '1') setBanned(true)
-  }, [])
+  const searchParams = useSearchParams()
+  const banned = searchParams.get('banned') === '1'
   const router = useRouter()
   const supabase = createClient()
 
@@ -26,6 +23,7 @@ export default function Login() {
     if (error) {
       setError(error.message)
     } else {
+      router.push('/dashboard')
       router.refresh()
     }
   }
@@ -58,5 +56,13 @@ export default function Login() {
         </p>
       </div>
     </div>
+  )
+}
+
+export default function Login() {
+  return (
+    <Suspense fallback={<div className="auth-page" />}>
+      <LoginForm />
+    </Suspense>
   )
 }

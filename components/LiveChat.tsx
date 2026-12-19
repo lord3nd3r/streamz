@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 // ── IRCv3-inspired message types ──
 interface ChatMessage {
   id: string
+  user_id: string | null
   username: string
   message: string
   created_at: string
@@ -76,8 +77,9 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
   const [userId, setUserId] = useState<string | null>(null)
   const [djUsername, setDjUsername] = useState<string | null>(null)
   const [siteAdmins, setSiteAdmins] = useState<string[]>([])
-  const [bannedUsers, setBannedUsers] = useState<string[]>([])
-  const [mods, setMods] = useState<string[]>([])
+  const [bannedUserIds, setBannedUserIds] = useState<string[]>([])
+  const [modUserIds, setModUserIds] = useState<string[]>([])
+  const [modUsernames, setModUsernames] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const [userCount, setUserCount] = useState(0)
@@ -107,11 +109,14 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
         else setUsername(user.email?.split('@')[0] || 'User')
       }
 
-      const { data: bans } = await supabase.from('chat_bans').select('banned_username').eq('stream_id', streamId)
-      if (bans) setBannedUsers(bans.map(b => b.banned_username))
+      const { data: bans } = await supabase.from('chat_bans').select('banned_user_id').eq('stream_id', streamId)
+      if (bans) setBannedUserIds(bans.map(b => b.banned_user_id).filter((id): id is string => Boolean(id)))
 
-      const { data: modData } = await supabase.from('chat_mods').select('mod_username').eq('stream_id', streamId)
-      if (modData) setMods(modData.map(m => m.mod_username))
+      const { data: modData } = await supabase.from('chat_mods').select('mod_user_id, mod_username').eq('stream_id', streamId)
+      if (modData) {
+        setModUserIds(modData.map(m => m.mod_user_id).filter((id): id is string => Boolean(id)))
+        setModUsernames(modData.map(m => m.mod_username).filter((name): name is string => Boolean(name)))
+      }
 
       const { data } = await supabase
         .from('chat_messages')
@@ -134,7 +139,8 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
         setMessages(prev => [...prev.slice(-199), payload.new as ChatMessage])
       })
       .on('postgres_changes', {
-        event: 'DELETE', schema: 'public', table: 'chat_messages'
+        event: 'DELETE', schema: 'public', table: 'chat_messages',
+        filter: `stream_id=eq.${streamId}`
       }, (payload) => {
         setMessages(prev => prev.filter(m => m.id !== payload.old.id))
       })
@@ -142,24 +148,31 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
         event: 'INSERT', schema: 'public', table: 'chat_bans',
         filter: `stream_id=eq.${streamId}`
       }, (payload) => {
-        setBannedUsers(prev => [...prev, payload.new.banned_username])
+        if (payload.new.banned_user_id) {
+          setBannedUserIds(prev => [...prev, payload.new.banned_user_id as string])
+        }
       })
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'chat_mods',
         filter: `stream_id=eq.${streamId}`
       }, (payload) => {
-        setMods(prev => [...prev, payload.new.mod_username])
+        if (payload.new.mod_user_id) {
+          setModUserIds(prev => [...prev, payload.new.mod_user_id as string])
+        }
+        if (payload.new.mod_username) {
+          setModUsernames(prev => [...prev, payload.new.mod_username as string])
+        }
       })
       .subscribe()
 
     // Presence channel for user count
+    const presenceKey = userId || `anon-${streamId}`
     const presenceChannel = supabase.channel(`presence_${streamId}`, {
-      config: { presence: { key: 'user' } }
+      config: { presence: { key: presenceKey } }
     })
     presenceChannel
       .on('presence', { event: 'sync' }, () => {
         const state = presenceChannel.presenceState()
-        // Count total number of presence objects across all keys
         const total = Object.values(state).reduce((acc, p) => acc + p.length, 0)
         setUserCount(total)
       })
@@ -173,7 +186,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
       supabase.removeChannel(channel)
       supabase.removeChannel(presenceChannel)
     }
-  }, [streamId, djId, supabase])
+  }, [streamId, djId, supabase, userId])
 
   // Auto-scroll
   useEffect(() => {
@@ -201,12 +214,12 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
   }, [])
 
   const isOp = userId === djId
-  const isMod = isOp || (username && mods.includes(username))
+  const isMod = isOp || Boolean(userId && modUserIds.includes(userId))
 
   // IRC-style nick prefix: ~ for site admin, @ for channel DJ/mod
   const getNickPrefix = (nick: string): { char: string, color: string } | null => {
     if (siteAdmins.includes(nick)) return { char: '~', color: '#f59e0b' }
-    if (nick === djUsername || mods.includes(nick)) return { char: '@', color: '#10b981' }
+    if (nick === djUsername || modUsernames.includes(nick)) return { char: '@', color: '#10b981' }
     return null
   }
 
@@ -229,22 +242,26 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
 
     switch (action) {
       case 'ban':
-        setBannedUsers(prev => [...prev, nick])
-        await supabase.from('chat_bans').insert({ stream_id: streamId, banned_username: nick })
-        break
       case 'mod':
-        setMods(prev => [...prev, nick])
-        await supabase.from('chat_mods').insert({ stream_id: streamId, mod_username: nick })
-        break
       case 'demod':
-        setMods(prev => prev.filter(m => m !== nick))
-        await supabase.from('chat_mods').delete().eq('stream_id', streamId).eq('mod_username', nick)
+      case 'purge': {
+        const res = await fetch('/api/chat/moderate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stream_id: streamId, action, target_username: nick }),
+        })
+        if (!res.ok) {
+          const data = await res.json() as { error?: string }
+          console.error('Moderation error:', data.error)
+          break
+        }
+        if (action === 'purge') {
+          setMessages(prev => prev.filter(m => m.username !== nick))
+        }
+        if (action === 'mod') setModUsernames(prev => [...prev, nick])
+        if (action === 'demod') setModUsernames(prev => prev.filter(m => m !== nick))
         break
-      case 'purge':
-        // Delete all messages from this user in this stream
-        setMessages(prev => prev.filter(m => m.username !== nick))
-        await supabase.from('chat_messages').delete().eq('stream_id', streamId).eq('username', nick)
-        break
+      }
       case 'mention':
         setInput(prev => `${prev}${nick}: `)
         inputRef.current?.focus()
@@ -316,7 +333,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
   }
 
   const parsed = messages
-    .filter(m => !bannedUsers.includes(m.username))
+    .filter(m => !m.user_id || !bannedUserIds.includes(m.user_id))
     .map(parseMessage)
 
   // ── Render a clickable nick with prefix ──
@@ -488,7 +505,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
               </button>
               {isOp && (
                 <>
-                  {mods.includes(ctxMenu.nick) ? (
+                  {modUsernames.includes(ctxMenu.nick) ? (
                     <button onClick={() => ctxAction('demod')} style={ctxBtnStyle}>
                       ⭐ Remove Mod
                     </button>
@@ -509,7 +526,7 @@ export default function LiveChat({ streamId, djId }: { streamId: string, djId: s
 
       {/* ── Input area ── */}
       <div style={{ padding: '10px 16px', borderTop: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.3)' }}>
-        {bannedUsers.includes(username || '') ? (
+        {userId && bannedUserIds.includes(userId) ? (
           <div style={{ fontSize: '0.75rem', color: '#ff4444', textAlign: 'center', fontWeight: 700 }}>
             You have been banned from this channel.
           </div>

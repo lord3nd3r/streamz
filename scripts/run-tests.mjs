@@ -19,11 +19,11 @@ const mjsTests = readdirSync(path.join(root, 'tests'))
 run(process.execPath, ['--test', ...mjsTests])
 
 if (major >= 22) {
-  run(process.execPath, ['--experimental-strip-types', '--test', 'lib/slug.test.ts'])
+  run(process.execPath, ['--experimental-strip-types', '--test', 'lib/slug.test.ts', 'lib/audio-playback.test.ts'])
 } else {
   const outDir = path.join(root, '.test-dist')
   mkdirSync(outDir, { recursive: true })
-  for (const file of ['lib/slug.ts', 'lib/recordings.ts', 'lib/rate-limit.ts', 'lib/slug.test.ts']) {
+  for (const file of ['lib/slug.ts', 'lib/recordings.ts', 'lib/rate-limit.ts', 'lib/slug.test.ts', 'lib/audio-playback.ts', 'lib/audio-playback.test.ts']) {
     const source = readFileSync(path.join(root, file), 'utf8')
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: {
@@ -37,5 +37,5 @@ if (major >= 22) {
     mkdirSync(path.dirname(dest), { recursive: true })
     writeFileSync(dest, outputText.replace(/from '\.\/([^']+)\.ts'/g, "from './$1.js'"))
   }
-  run(process.execPath, ['--test', path.join('.test-dist', 'lib', 'slug.test.js')])
+  run(process.execPath, ['--test', path.join('.test-dist', 'lib', 'slug.test.js'), path.join('.test-dist', 'lib', 'audio-playback.test.js')])
 }
